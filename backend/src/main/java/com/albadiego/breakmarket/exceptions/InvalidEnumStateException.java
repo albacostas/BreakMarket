@@ -1,21 +1,33 @@
 package com.albadiego.breakmarket.exceptions;
 
-import lombok.AllArgsConstructor;
-
-import java.util.ArrayList;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.web.ErrorResponseException;
 import java.util.List;
 
-@AllArgsConstructor
-public class InvalidEnumStateException extends Exception {
-    private List<List<String>> invalidStates;
+public class InvalidEnumStateException extends ErrorResponseException {
+    // Constructor
+    public InvalidEnumStateException(List<List<String>> invalidStates, List<String> validStates) {
+        super(
+                HttpStatus.UNPROCESSABLE_CONTENT,
+                asProblemDetail(invalidStates, validStates),
+                null
+        );
+    }
 
-    public List<String> getErrors() {
-        List<String> mensajes = new ArrayList<>();
+    // Crear el ProblemDetail para esta excepción
+    private static ProblemDetail asProblemDetail(List<List<String>> invalidStates, List<String> validStates) {
+        // Crear el objeto ProblemDetail
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.UNPROCESSABLE_CONTENT,
+                "Los valores de estado especificados no son válidos: " + invalidStates + "."
+        );
 
-        for(List<String> error : invalidStates) {
-            mensajes.add(error.get(1) + " no es un valor válido de " + error.get(0));
-        }
+        // Establecer sus parámetros
+        problem.setTitle("Valores de estados inválidos");
+        problem.setProperty("validStates", validStates);
 
-        return mensajes;
+        // Devolver el objeto
+        return problem;
     }
 }

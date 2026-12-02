@@ -1,12 +1,34 @@
 package com.albadiego.breakmarket.exceptions;
 
-import lombok.AllArgsConstructor;
-import lombok.Getter;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.web.ErrorResponseException;
 
+import java.net.URI;
 import java.util.UUID;
 
-@AllArgsConstructor
-@Getter
-public class BetClosedException extends Exception {
-    UUID betUUID;
+public class BetClosedException extends ErrorResponseException {
+    // Constructor
+    public BetClosedException(UUID betUUID) {
+        super(
+                HttpStatus.CONFLICT,
+                asProblemDetail(betUUID),
+                null
+        );
+    }
+
+    // Crear el ProblemDetail para esta excepción
+    private static ProblemDetail asProblemDetail(UUID betUUID) {
+        // Crear el objeto ProblemDetail
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.CONFLICT,
+                "La apuesta " + betUUID + " ya se ha cerrado y no acepta más apuestas."
+        );
+
+        // Establecer sus parámetros
+        problem.setTitle("Apuesta cerrada");
+
+        // Devolver el objeto
+        return problem;
+    }
 }

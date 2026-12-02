@@ -52,20 +52,18 @@ public class PersonService {
         Person newPerson = new Person();
         newPerson.setFullName(person.fullName());
 
+        // Comprobar si existe una persona con ese nombre
+        boolean exists = personRepository.existsPersonByFullNameEqualsIgnoreCase(person.fullName());
+
         // Insertar el usuario en la BD y coger el objeto creado
-        try{
+        if(!exists) {
             Person createdPerson = personRepository.save(newPerson);
 
             // Devolver el nuevo usuario convertido a DTO
             return toDto(createdPerson);
         }
-        catch (DataIntegrityViolationException e){
-            String constraint = e.getCause().getClass().getName();
-
-            if (constraint.equals("uk48v9lmgy7c2j2wsawwbapaceb")) {
-                throw new PersonAlreadyExistsException(newPerson);
-            }
-            throw new GeneralConstraintViolationException(e);
+        else {
+            throw new PersonAlreadyExistsException(newPerson);
         }
     }
 

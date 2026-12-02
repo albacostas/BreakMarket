@@ -1,10 +1,34 @@
 package com.albadiego.breakmarket.exceptions;
 
-import lombok.AllArgsConstructor;
-import lombok.Getter;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.web.ErrorResponseException;
 
-@AllArgsConstructor
-@Getter
-public class InvalidEvidenceStateException extends Exception {
-    private String state;
+import java.util.List;
+
+public class InvalidEvidenceStateException extends ErrorResponseException {
+    // Constructor
+    public InvalidEvidenceStateException(String state, List<String> validStates) {
+        super(
+                HttpStatus.UNPROCESSABLE_CONTENT,
+                asProblemDetail(state, validStates),
+                null
+        );
+    }
+
+    // Crear el ProblemDetail para esta excepción
+    private static ProblemDetail asProblemDetail(String state, List<String> validStates) {
+        // Crear el objeto ProblemDetail
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.UNPROCESSABLE_CONTENT,
+                "El valor de estado " + state + " no es válido para una prueba."
+        );
+
+        // Establecer sus parámetros
+        problem.setTitle("Valor de estado de la prueba inválido");
+        problem.setProperty("validStates", validStates);
+
+        // Devolver el objeto
+        return problem;
+    }
 }

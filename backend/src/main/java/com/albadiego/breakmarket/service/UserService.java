@@ -104,11 +104,12 @@ public class UserService {
         User user = userRepository.findById(uuid).orElseThrow( () -> new UserNotFoundException(uuid) );
 
         // Validar que las operaciones sean válidas
-        List<String> invalidPaths = JsonPatchValidation.validatePaths(List.of("/fullName"), changes);
+        List<String> validPaths = List.of("/fullName");
+        List<String> invalidPaths = JsonPatchValidation.validatePaths(validPaths, changes);
 
         // Si hay algún invalid path, lanzar una excepción
         if(!invalidPaths.isEmpty()){
-            throw new UnsupportedPatchPathException(invalidPaths);
+            throw new UnsupportedPatchPathException(invalidPaths, validPaths);
         }
 
         // Convertir el usuario a su DTO

@@ -1,15 +1,32 @@
 package com.albadiego.breakmarket.exceptions;
 
-import lombok.Getter;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.web.ErrorResponseException;
 
 import java.util.UUID;
+public class EvidenceNotFoundException extends ErrorResponseException {
+    // Constructor
+    public EvidenceNotFoundException(UUID evidenceUUID) {
+        super(
+                HttpStatus.NOT_FOUND,
+                asProblemDetail(evidenceUUID),
+                null
+        );
+    }
 
-@Getter
-public class EvidenceNotFoundException extends RuntimeException {
-    private final UUID uuid;
+    // Crear el ProblemDetail para esta excepción
+    private static ProblemDetail asProblemDetail(UUID evidenceUUID) {
+        // Crear el objeto ProblemDetail
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.NOT_FOUND,
+                "No se ha encontrado la prueba " + evidenceUUID + "."
+        );
 
-    public EvidenceNotFoundException(UUID uuid) {
-        super("Evidence not found: " + uuid);
-        this.uuid = uuid;
+        // Establecer sus parámetros
+        problem.setTitle("Prueba de la apuesta no encontrada");
+
+        // Devolver el objeto
+        return problem;
     }
 }

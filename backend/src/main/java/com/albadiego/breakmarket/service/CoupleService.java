@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 @Service
 @AllArgsConstructor
@@ -64,7 +65,7 @@ public class CoupleService {
                 .orElseThrow( () -> new CoupleNotFoundException(uuid) );
     }
 
-    public CoupleDto insertCouple(CreateCoupleDto couple) throws PersonNotFoundException, CoupleAlreadyExistsException, GeneralConstraintViolationException, InvalidCoupleSizeException {
+    public CoupleDto insertCouple(CreateCoupleDto couple) throws PersonNotFoundException, CoupleAlreadyExistsException, InvalidCoupleSizeException {
         // Comprobar que la pareja está formada por dos integrantes
         if(couple.members().size() != 2) {
             throw new InvalidCoupleSizeException(couple.members());
@@ -83,22 +84,19 @@ public class CoupleService {
         newCouple.setPersonA(personA);
         newCouple.setPersonB(personB);
 
+        // Comprobar si existe esta pareja
+        boolean exists_A = coupleRepository.existsCoupleByPersonA_UuidAndPersonB_Uuid(personA.getUuid(), personB.getUuid());
+        boolean exists_B =coupleRepository.existsCoupleByPersonA_UuidAndPersonB_Uuid(personB.getUuid(), personA.getUuid());
+
         // Insertar la pareja en la BD y coger el objeto creado
-        try{
+        if(exists_A || exists_B) {
+            throw new CoupleAlreadyExistsException(personA, personB);
+        }
+        else {
             Couple createdCouple = coupleRepository.save(newCouple);
 
             // Devolver el nuevo usuario convertido a DTO
             return toDto(createdCouple);
-        }
-        catch (DataIntegrityViolationException e){
-            String constraint = e.getCause().getClass().getName();
-            System.err.println("EXCEPTION: " + constraint + "\n\n\n");
-
-            if (constraint.equals("uk6dotkott2kjsp8vw4d0m25fb7")) {
-                throw new CoupleAlreadyExistsException(personA, personB);
-            }
-            throw new GeneralConstraintViolationException(e);
-
         }
     }
 
@@ -108,17 +106,18 @@ public class CoupleService {
         Couple couple = coupleRepository.findById(uuid).orElseThrow( () -> new CoupleNotFoundException(uuid) );
 
         // Comprobar que no haya ninguna operación que no sea válida
-        List<String> invalidPaths = JsonPatchValidation.validatePaths(List.of("/status"), changes);
+        List<String> validPaths = List.of("/status");
+        List<String> invalidPaths = JsonPatchValidation.validatePaths(validPaths, changes);
         List<List<String>> invalidStates = JsonPatchValidation.validateState(changes, CoupleState.class, "/status");
 
         // Si hay algún invalid path, lanzar una excepción
         if(!invalidPaths.isEmpty()){
-            throw new UnsupportedPatchPathException(invalidPaths);
+            throw new UnsupportedPatchPathException(invalidPaths, validPaths);
         }
 
         // Si hay algún estado inválido, lanzar una excepción
         if(!invalidStates.isEmpty()){
-            throw new InvalidEnumStateException(invalidStates);
+            throw new InvalidEnumStateException(invalidStates, Stream.of(CoupleState.values()).map(CoupleState::name).toList());
         }
 
         // Convertir la pareja a su DTO, ya que solo los campos del DTO se pueden modificar

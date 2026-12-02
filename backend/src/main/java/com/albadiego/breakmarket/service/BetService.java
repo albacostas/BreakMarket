@@ -31,6 +31,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.*;
+import java.util.stream.Stream;
 
 @AllArgsConstructor
 @Service
@@ -188,17 +189,18 @@ public class BetService {
         Bet bet = betRepository.findById(uuid).orElseThrow(() -> new BetNotFoundException(uuid));
 
         // Comprobar que no hay ninguna operación que no sea válida
-        List<String> invalidPaths = JsonPatchValidation.validatePaths(List.of("/description", "/state"), changes);
+        List<String> validPaths = List.of("/description", "/state");
+        List<String> invalidPaths = JsonPatchValidation.validatePaths(validPaths, changes);
         List<List<String>> invalidStates = JsonPatchValidation.validateState(changes, BetState.class, "/state");
 
         // Si hay algún invalid path, lanzar una excepción
         if(!invalidPaths.isEmpty()){
-            throw new UnsupportedPatchPathException(invalidPaths);
+            throw new UnsupportedPatchPathException(invalidPaths, validPaths);
         }
 
         // Si hay algún estado inválido, lanzar una excepción
         if(!invalidStates.isEmpty()){
-            throw new InvalidEnumStateException(invalidStates);
+            throw new InvalidEnumStateException(invalidStates, Stream.of(BetState.values()).map(BetState::name).toList());
         }
 
         // Convertir la apuesta a DTO, ya que solo los campos del DTO se pueden modificar

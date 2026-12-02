@@ -25,6 +25,7 @@ import java.time.LocalDate;
 import java.util.Date;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 @Service
 public class EvidenceService {
@@ -98,7 +99,7 @@ public class EvidenceService {
                         .toList();
             }
             catch (IllegalArgumentException e) {
-                throw new InvalidEvidenceStateException(state);
+                throw new InvalidEvidenceStateException(state, Stream.of(EvidenceState.values()).map(EvidenceState::name).toList());
             }
         }
         else{

@@ -87,7 +87,7 @@ public class CoupleController {
     public ResponseEntity<CoupleDto> createCouple(
             @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Datos para la creación de la pareja", required = true)
             @Valid @RequestBody CreateCoupleDto newCouple
-    ) throws PersonNotFoundException, CoupleAlreadyExistsException, GeneralConstraintViolationException, InvalidCoupleSizeException {
+    ) throws PersonNotFoundException, CoupleAlreadyExistsException, InvalidCoupleSizeException {
         return ResponseEntity.ok(coupleService.insertCouple(newCouple));
     }
 

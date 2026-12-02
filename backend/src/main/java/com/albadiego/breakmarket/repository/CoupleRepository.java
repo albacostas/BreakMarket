@@ -15,4 +15,5 @@ public interface CoupleRepository extends JpaRepository<Couple, UUID>, JpaSpecif
 
     // Filtrar parejas activas o que ya han roto
     List<Couple> findByStatus(String status);
+    boolean existsCoupleByPersonA_UuidAndPersonB_Uuid(UUID personAUuid, UUID personBUuid);
 }
