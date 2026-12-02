@@ -47,7 +47,7 @@ public class PersonService {
                 .map(this::toDto)
                 .orElseThrow( () -> new PersonNotFoundException(uuid) );
     }
-    public PersonDto insertPerson(CreatePersonDto person) throws PersonAlreadyExistsException, GeneralConstraintViolationException {
+    public PersonDto insertPerson(CreatePersonDto person) throws PersonAlreadyExistsException {
         // Crear el objeto Person a partir de los parámetros
         Person newPerson = new Person();
         newPerson.setFullName(person.fullName());

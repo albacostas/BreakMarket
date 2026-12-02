@@ -1,11 +1,13 @@
 package com.albadiego.breakmarket.exceptions;
 
+import com.albadiego.breakmarket.utils.annotations.ApiErrorStatus;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.ErrorResponseException;
 
 import java.util.UUID;
 
+@ApiErrorStatus(value = HttpStatus.NOT_FOUND, description = "No existe ninguna apuesta con el UUID especificado")
 public class BetNotFoundException extends ErrorResponseException {
     // Constructor
     public BetNotFoundException(UUID betUUID) {

@@ -1,11 +1,13 @@
 package com.albadiego.breakmarket.exceptions;
 
+import com.albadiego.breakmarket.utils.annotations.ApiErrorStatus;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.ErrorResponseException;
 
 import java.math.BigDecimal;
 
+@ApiErrorStatus(value = HttpStatus.UNPROCESSABLE_CONTENT, description = "El usuario tiene monedas insuficientes")
 public class NotEnoughCoinsException extends ErrorResponseException {
     // Constructor
     public NotEnoughCoinsException(BigDecimal availableCoins, BigDecimal purchaseCoins) {

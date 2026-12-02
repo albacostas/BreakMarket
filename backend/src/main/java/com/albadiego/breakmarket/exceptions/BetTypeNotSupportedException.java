@@ -1,5 +1,6 @@
 package com.albadiego.breakmarket.exceptions;
 
+import com.albadiego.breakmarket.utils.annotations.ApiErrorStatus;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import org.springframework.http.HttpStatus;
@@ -9,6 +10,7 @@ import org.springframework.web.ErrorResponseException;
 import java.net.URI;
 import java.util.UUID;
 
+@ApiErrorStatus(value = HttpStatus.UNPROCESSABLE_CONTENT, description = "Tipo de apuesta inválido")
 public class BetTypeNotSupportedException extends ErrorResponseException {
     public String betType;
 

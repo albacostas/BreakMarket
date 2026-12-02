@@ -1,11 +1,13 @@
 package com.albadiego.breakmarket.exceptions;
 
+import com.albadiego.breakmarket.utils.annotations.ApiErrorStatus;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.ErrorResponseException;
 
 import java.util.UUID;
 
+@ApiErrorStatus(value = HttpStatus.NOT_FOUND, description = "Usuario no encontrado")
 public class UserNotFoundException extends ErrorResponseException {
     // Constructor
     public UserNotFoundException(UUID userUUID) {

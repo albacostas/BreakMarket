@@ -1,11 +1,13 @@
 package com.albadiego.breakmarket.exceptions;
 
+import com.albadiego.breakmarket.utils.annotations.ApiErrorStatus;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.ErrorResponseException;
 
 import java.net.URI;
 
+@ApiErrorStatus(value = HttpStatus.BAD_REQUEST, description = "No se han especificado opciones para crear la apuesta")
 public class BetOptionsNotSpecifiedException extends ErrorResponseException {
     // Constructor
     public BetOptionsNotSpecifiedException() {

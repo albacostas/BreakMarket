@@ -1,5 +1,6 @@
 package com.albadiego.breakmarket.exceptions;
 
+import com.albadiego.breakmarket.utils.annotations.ApiErrorStatus;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.ErrorResponseException;
@@ -7,6 +8,7 @@ import org.springframework.web.ErrorResponseException;
 import java.util.List;
 import java.util.UUID;
 
+@ApiErrorStatus(value = HttpStatus.UNPROCESSABLE_CONTENT, description = "Número de miembros de la pareja inválido")
 public class InvalidCoupleSizeException extends ErrorResponseException {
     // Constructor
     public InvalidCoupleSizeException(List<UUID> members) {

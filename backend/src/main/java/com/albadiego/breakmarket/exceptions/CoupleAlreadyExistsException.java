@@ -1,10 +1,12 @@
 package com.albadiego.breakmarket.exceptions;
 
 import com.albadiego.breakmarket.model.Person;
+import com.albadiego.breakmarket.utils.annotations.ApiErrorStatus;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.ErrorResponseException;
 
+@ApiErrorStatus(value = HttpStatus.CONFLICT, description = "Pareja ya existente entre las personas especificadas")
 public class CoupleAlreadyExistsException extends ErrorResponseException {
     // Constructor
     public CoupleAlreadyExistsException(Person personA, Person personB) {

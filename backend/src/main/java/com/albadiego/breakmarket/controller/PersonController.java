@@ -83,7 +83,7 @@ public class PersonController {
     public ResponseEntity<PersonDto> createPerson(
             @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Datos para la creación de la persona", required = true)
             @Valid @RequestBody CreatePersonDto newUser
-    ) throws PersonAlreadyExistsException, GeneralConstraintViolationException {
+    ) throws PersonAlreadyExistsException {
         return ResponseEntity.ok(personService.insertPerson(newUser));
     }
 }

@@ -1,10 +1,12 @@
 package com.albadiego.breakmarket.exceptions;
 
+import com.albadiego.breakmarket.utils.annotations.ApiErrorStatus;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.ErrorResponseException;
 import java.util.List;
 
+@ApiErrorStatus(value = HttpStatus.UNPROCESSABLE_CONTENT, description = "Valores de estado inválidos")
 public class InvalidEnumStateException extends ErrorResponseException {
     // Constructor
     public InvalidEnumStateException(List<List<String>> invalidStates, List<String> validStates) {
