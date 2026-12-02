@@ -16,6 +16,7 @@ import com.albadiego.breakmarket.repository.UserRepository;
 import com.albadiego.breakmarket.utils.enums.EvidenceState;
 import com.albadiego.breakmarket.utils.specifications.CoupleSpecification;
 import com.albadiego.breakmarket.utils.specifications.EvidenceSpecification;
+import lombok.RequiredArgsConstructor;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,23 +29,14 @@ import java.util.UUID;
 import java.util.stream.Stream;
 
 @Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
 public class EvidenceService {
 
     private final EvidenceRepository evidenceRepository;
     private final BetRepository betRepository;
     private final UserRepository userRepository;
 
-    public EvidenceService(
-            EvidenceRepository evidenceRepository,
-            BetRepository betRepository,
-            UserRepository userRepository
-    ) {
-        this.evidenceRepository = evidenceRepository;
-        this.betRepository = betRepository;
-        this.userRepository = userRepository;
-    }
-
-    @Transactional(readOnly = true)
     public List<EvidenceDto> findAll(String state, UUID betID, LocalDate submittedDate) {
         // Crear una Specification que combine los parámetros que no sean nulos de todos los posibles
         Specification<Evidence> stateFilter = EvidenceSpecification.evidenceStateEquals(state);
@@ -66,7 +58,6 @@ public class EvidenceService {
                 .toList();
     }
 
-    @Transactional(readOnly = true)
     public EvidenceDto findById(UUID uuid) {
         return evidenceRepository
                 .findById(uuid)
@@ -74,7 +65,6 @@ public class EvidenceService {
                 .orElseThrow(() -> new EvidenceNotFoundException(uuid));
     }
 
-    @Transactional(readOnly = true)
     public List<EvidenceDto> findByBet(UUID betUuid) {
         requireBet(betUuid);
         return evidenceRepository
@@ -84,7 +74,6 @@ public class EvidenceService {
                 .toList();
     }
 
-    @Transactional(readOnly = true)
     public List<EvidenceDto> filterByBet(UUID betUuid, String state) throws InvalidEvidenceStateException {
         requireBet(betUuid);
 
@@ -111,7 +100,6 @@ public class EvidenceService {
         }
     }
 
-    @Transactional(readOnly = true)
     public List<EvidenceDto> findPending() {
         return evidenceRepository
                 .findByState("PENDING")

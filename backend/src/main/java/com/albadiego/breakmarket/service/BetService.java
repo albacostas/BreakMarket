@@ -33,8 +33,9 @@ import java.time.format.DateTimeParseException;
 import java.util.*;
 import java.util.stream.Stream;
 
-@AllArgsConstructor
 @Service
+@AllArgsConstructor
+@Transactional(readOnly = true)
 public class BetService {
 
     private final BetRepository betRepository;
@@ -44,14 +45,12 @@ public class BetService {
     private final JsonMapper mapper;
     private final PatchUtils patchUtils;
 
-    @Transactional(readOnly = true)
     public List<BetDto> findAllOpenBets() {
         return betRepository.findByState("OPEN").stream()
                 .map(this::toDto)
                 .toList();
     }
 
-    @Transactional(readOnly = true)
     public BetDto findById(UUID uuid) throws BetNotFoundException {
         return betRepository.findById(uuid)
                 .map(this::toDto)
@@ -184,6 +183,7 @@ public class BetService {
         return betOptions;
     }
 
+    @Transactional
     public BetDto updateBet(UUID uuid, List<Map<String, Object>> changes) throws BetNotFoundException, UnsupportedPatchPathException, InvalidEnumStateException {
         // Buscar la apuesta dentro de la base de datos por UUID
         Bet bet = betRepository.findById(uuid).orElseThrow(() -> new BetNotFoundException(uuid));

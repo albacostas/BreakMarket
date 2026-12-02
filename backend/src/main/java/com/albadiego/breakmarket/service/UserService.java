@@ -21,12 +21,12 @@ import java.util.UUID;
 
 @Service
 @AllArgsConstructor
+@Transactional(readOnly = true)
 public class UserService {
     private final UserRepository userRepository;
     private final ObjectMapper mapper;
     private final PatchUtils patchUtils;
 
-    @Transactional(readOnly = true)
     public List<UserDto> findAllUsers(String fullName, String username) {
         // Crear el filtro de personas por nombre
         Specification<User> fullNameFilter = UserSpecification.userNameEquals(fullName);
@@ -43,7 +43,6 @@ public class UserService {
                 .toList();
     }
 
-    @Transactional(readOnly = true)
     public UserDto findUserByUuid(UUID uuid) throws UserNotFoundException {
         return userRepository
                 .findById(uuid)

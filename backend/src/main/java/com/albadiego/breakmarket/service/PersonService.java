@@ -20,11 +20,11 @@ import java.util.UUID;
 
 @Service
 @AllArgsConstructor
+@Transactional(readOnly = true)
 public class PersonService {
     private final PersonRepository personRepository;
     private final ObjectMapper mapper;
 
-    @Transactional(readOnly = true)
     public List<PersonDto> findAllPeople(String fullName) {
         // Crear el filtro de personas por nombre
         Specification<Person> fullNameFilter = PeopleSpecification.personNameEquals(fullName);
@@ -40,13 +40,14 @@ public class PersonService {
                 .toList();
     }
 
-    @Transactional(readOnly = true)
     public PersonDto findPersonByUuid(UUID uuid) throws PersonNotFoundException {
         return personRepository
                 .findById(uuid)
                 .map(this::toDto)
                 .orElseThrow( () -> new PersonNotFoundException(uuid) );
     }
+
+    @Transactional
     public PersonDto insertPerson(CreatePersonDto person) throws PersonAlreadyExistsException {
         // Crear el objeto Person a partir de los parámetros
         Person newPerson = new Person();

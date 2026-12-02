@@ -29,13 +29,13 @@ import java.util.stream.Stream;
 
 @Service
 @AllArgsConstructor
+@Transactional(readOnly = true)
 public class CoupleService {
     private final CoupleRepository coupleRepository;
     private final PersonRepository personRepository;
     private final ObjectMapper mapper;
     private final PatchUtils patchUtils;
 
-    @Transactional(readOnly = true)
     public List<CoupleDto> findCouples(
             String firstMember,
             String secondMember
@@ -57,7 +57,6 @@ public class CoupleService {
                 .toList();
     }
 
-    @Transactional(readOnly = true)
     public CoupleDto findCoupleByUuid(UUID uuid) throws CoupleNotFoundException {
         return coupleRepository
                 .findById(uuid)
@@ -65,6 +64,7 @@ public class CoupleService {
                 .orElseThrow( () -> new CoupleNotFoundException(uuid) );
     }
 
+    @Transactional
     public CoupleDto insertCouple(CreateCoupleDto couple) throws PersonNotFoundException, CoupleAlreadyExistsException, InvalidCoupleSizeException {
         // Comprobar que la pareja está formada por dos integrantes
         if(couple.members().size() != 2) {
@@ -86,7 +86,7 @@ public class CoupleService {
 
         // Comprobar si existe esta pareja
         boolean exists_A = coupleRepository.existsCoupleByPersonA_UuidAndPersonB_Uuid(personA.getUuid(), personB.getUuid());
-        boolean exists_B =coupleRepository.existsCoupleByPersonA_UuidAndPersonB_Uuid(personB.getUuid(), personA.getUuid());
+        boolean exists_B = coupleRepository.existsCoupleByPersonA_UuidAndPersonB_Uuid(personB.getUuid(), personA.getUuid());
 
         // Insertar la pareja en la BD y coger el objeto creado
         if(exists_A || exists_B) {

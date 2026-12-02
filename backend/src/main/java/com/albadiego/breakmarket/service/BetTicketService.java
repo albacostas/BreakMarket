@@ -15,6 +15,7 @@ import com.albadiego.breakmarket.utils.enums.BetState;
 import com.albadiego.breakmarket.utils.enums.TicketState;
 import com.albadiego.breakmarket.utils.specifications.BetSpecification;
 import com.albadiego.breakmarket.utils.specifications.TicketSpecification;
+import lombok.RequiredArgsConstructor;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,37 +28,24 @@ import java.util.List;
 import java.util.UUID;
 
 @Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
 public class BetTicketService {
     private final BetRepository betRepository;
     private final UserRepository userRepository;
     private final BetOptionRepository optionRepository;
     private final BetTicketRepository ticketRepository;
 
-    public BetTicketService(
-            BetRepository betRepository,
-            UserRepository userRepository,
-            BetOptionRepository optionRepository,
-            BetTicketRepository ticketRepository
-    ){
-        this.betRepository = betRepository;
-        this.userRepository = userRepository;
-        this.optionRepository = optionRepository;
-        this.ticketRepository = ticketRepository;
-    }
-
-    @Transactional(readOnly = true)
     public BetTicketDto findById(UUID uuid) {
         return ticketRepository.findById(uuid).map(this::toDto)
                 .orElseThrow(() -> new BetTicketNotFoundException(uuid));
     }
 
-    @Transactional(readOnly = true)
     public List<BetTicket> findByUser(UUID userUuid) {
         requireUser(userUuid);
         return ticketRepository.findByUserUuid(userUuid);
     }
 
-    @Transactional(readOnly = true)
     public List<BetTicketDto> findByBet(UUID betUuid, LocalDate date, UUID authorID, UUID option) {
         // Obligar a que se especifique un bet UUID
         requireBet(betUuid);

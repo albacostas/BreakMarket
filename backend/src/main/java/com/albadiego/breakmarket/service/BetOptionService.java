@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.UUID;
 
 @Service
+@Transactional(readOnly = true)
 public class BetOptionService {
 
     private final BetOptionRepository optionRepository;
@@ -25,13 +26,11 @@ public class BetOptionService {
         this.betRepository = betRepository;
     }
 
-    @Transactional(readOnly = true)
     public List<BetOption> findByBet(UUID betUuid) {
         requireBet(betUuid);
         return optionRepository.findByBetUuid(betUuid);
     }
 
-    @Transactional(readOnly = true)
     public BetOptionDto findById(UUID uuid) throws BetOptionNotFoundException {
         return optionRepository.findById(uuid).map(this::toDto)
                 .orElseThrow(() -> new BetOptionNotFoundException(uuid));
