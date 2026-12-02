@@ -2,6 +2,7 @@ package com.albadiego.breakmarket.service;
 
 import com.albadiego.breakmarket.dto.BetTicketDto;
 import com.albadiego.breakmarket.dto.CreateBetTicketDto;
+import com.albadiego.breakmarket.events.BetRateUpdatedEvent;
 import com.albadiego.breakmarket.exceptions.*;
 import com.albadiego.breakmarket.model.Bet;
 import com.albadiego.breakmarket.model.BetOption;
@@ -16,6 +17,7 @@ import com.albadiego.breakmarket.utils.enums.TicketState;
 import com.albadiego.breakmarket.utils.specifications.BetSpecification;
 import com.albadiego.breakmarket.utils.specifications.TicketSpecification;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,6 +37,7 @@ public class BetTicketService {
     private final UserRepository userRepository;
     private final BetOptionRepository optionRepository;
     private final BetTicketRepository ticketRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     public BetTicketDto findById(UUID uuid) {
         return ticketRepository.findById(uuid).map(this::toDto)
@@ -134,7 +137,14 @@ public class BetTicketService {
         }
 
         // Guardar la apuesta modificada
-        betRepository.save(bet);
+        Bet savedBet = betRepository.save(bet);
+
+        // Emitir el evento de actualización del precio una vez que ha sido guardado en la BD
+        eventPublisher.publishEvent(new BetRateUpdatedEvent(
+                savedBet.getUuid(),
+                savedBet.getBetOptions(),
+                Instant.now()
+        ));
 
         // Devolver el ticket creado
         return toDto(createdTicket);

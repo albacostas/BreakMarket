@@ -3,10 +3,8 @@ package com.albadiego.breakmarket.controller;
 import com.albadiego.breakmarket.dto.*;
 import com.albadiego.breakmarket.exceptions.*;
 import com.albadiego.breakmarket.model.BetOption;
-import com.albadiego.breakmarket.service.BetOptionService;
-import com.albadiego.breakmarket.service.BetService;
-import com.albadiego.breakmarket.service.BetTicketService;
-import com.albadiego.breakmarket.service.EvidenceService;
+import com.albadiego.breakmarket.service.*;
+import com.fasterxml.jackson.annotation.JsonView;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
@@ -20,6 +18,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.json.MappingJacksonValue;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import org.springframework.web.bind.annotation.*;
 
@@ -39,6 +38,7 @@ public class BetController {
     private final BetOptionService betOptionService;
     private final BetTicketService betTicketService;
     private final EvidenceService evidenceService;
+    private final BetOrderService betOrderService;
 
     @Operation(
             summary = "Obtener una lista de todas las apuestas",
@@ -274,7 +274,7 @@ public class BetController {
 
     @Operation(
             summary = "Comprar una nueva posición sobre una opción de una apuesta concreta",
-            description = "Crear un nuevo ticket mediante la compra de una opción para una empresa concreta"
+            description = "Crear un nuevo ticket mediante la compra de una opción para una apuesta concreta"
     )
     @ApiResponses(value = {
             @ApiResponse(
@@ -290,6 +290,78 @@ public class BetController {
             @Valid @RequestBody CreateBetTicketDto createBetTicketDto) throws BetOptionNotFoundException, BetClosedException, InvalidBetTicketQuantityException, NotEnoughCoinsException {
         BetTicketDto created = betTicketService.create(betUuid, createBetTicketDto);
         return ResponseEntity.created(location(created.uuid()))
+                .headers(jsonHeaders())
+                .body(created);
+    }
+
+    @Operation(
+            summary = "Ver los detalles de un pedido",
+            description = "Obtener los detalles del pedidos especificado"
+    )
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Pedido obtenido con éxito",
+                    content = @Content(mediaType = "application/json", schema = @Schema(oneOf = { BetOrderDto.BetOrderView.class, BetOrderDto.BetOrderCompletedView.class, BetOrderDto.BetOrderFailedView.class }))
+            )
+    })
+    @GetMapping("/{betUuid}/orders/{orderUUID}")
+    @JsonView(BetOrderDto.BetOrderView.class)
+    public ResponseEntity<BetOrderDto> getBetOrders(
+            @Parameter(description = "UUID de la apuesta", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
+            @PathVariable UUID betUuid,
+            @Parameter(description = "UUID del pedido", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
+            @PathVariable UUID orderUUID
+    ) {
+        return ResponseEntity.ok().headers(jsonHeaders())
+                .body(betOrderService.findById(betUuid, orderUUID));
+    }
+
+    @Operation(
+            summary = "Buscar una lista de todos los pedidos realizados para una apuesta",
+            description = "Obtener una lista conteniendo todos los pedidos sobre alguna opción de una apuesta concreta"
+    )
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Lista obtenida con éxito",
+                    content = @Content(mediaType = "application/json", array = @ArraySchema(
+                            schema = @Schema(implementation = BetOrderDto.BetOrderView.class)
+                    ))
+            )
+    })
+    @GetMapping("/{betUuid}/orders")
+    @JsonView(BetOrderDto.BetOrderView.class)
+    public ResponseEntity<List<BetOrderDto>> getBetOrders(
+            @Parameter(description = "UUID de la apuesta", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
+            @PathVariable UUID betUuid,
+            @Parameter(description = "UUID del usuario que compró la posición", example = "123e4567-e89b-12d3-a456-426614174000", required = false)
+            @RequestParam(required = false) UUID authorID,
+            @Parameter(description = "UUID de la opción que se busca", example = "123e4567-e89b-12d3-a456-426614174000", required = false)
+            @RequestParam(required = false) UUID option
+    ) {
+        return ResponseEntity.ok().headers(jsonHeaders())
+                .body(betOrderService.findByBet(betUuid, authorID, option));
+    }
+
+    @Operation(
+            summary = "Crear un pedido para obtener una posición sobre una opción de una apuesta concreta",
+            description = "Crear un nuevo pedido para la compra de una opción para una apuesta concreta, bajo las condiciones especificadas"
+    )
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "201",
+                    description = "Pedido realizado con éxito",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = BetOrderDto.class))
+            )
+    })
+    @PostMapping("/{betUuid}/orders")
+    public ResponseEntity<BetOrderDto> createBetOrder(
+            @Parameter(description = "UUID de la apuesta", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
+            @PathVariable UUID betUuid,
+            @Valid @RequestBody CreateBetOrderDto createBetOrderDto) throws BetOptionNotFoundException, BetClosedException, InvalidBetTicketQuantityException, NotEnoughCoinsException {
+        BetOrderDto created = betOrderService.create(betUuid, createBetOrderDto);
+        return ResponseEntity.created(location(created.orderUUID()))
                 .headers(jsonHeaders())
                 .body(created);
     }
