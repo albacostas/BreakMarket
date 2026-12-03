@@ -17,5 +17,9 @@ public record EvidenceDto (
         String comment,
         Instant submittedDate,
         @Schema(description = "Estado de revisión en el que se encuentra la prueba", example = "PENDING")
-        EvidenceState state
+        EvidenceState state,
+        @Schema(description = "Identificador único del usuario que revisó la prueba", accessMode = Schema.AccessMode.READ_ONLY)
+        UUID reviewerUuid,
+        @Schema(description = "Fecha de revisión de la prueba", accessMode = Schema.AccessMode.READ_ONLY)
+        Instant reviewedDate
 ) {}

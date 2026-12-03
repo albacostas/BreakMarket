@@ -7,6 +7,7 @@ import com.albadiego.breakmarket.service.BetOptionService;
 import com.albadiego.breakmarket.service.BetService;
 import com.albadiego.breakmarket.service.BetTicketService;
 import com.albadiego.breakmarket.service.EvidenceService;
+import com.albadiego.breakmarket.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
@@ -20,6 +21,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import org.springframework.web.bind.annotation.*;
 
@@ -39,6 +43,7 @@ public class BetController {
     private final BetOptionService betOptionService;
     private final BetTicketService betTicketService;
     private final EvidenceService evidenceService;
+    private final UserService userService;
 
     @Operation(
             summary = "Obtener una lista de todas las apuestas",
@@ -104,10 +109,12 @@ public class BetController {
     })
     @PostMapping
     public ResponseEntity<BetDto> createBet(
+            @AuthenticationPrincipal Jwt principal,
             @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Datos para la creación de la apuesta", required = true)
             @Valid @RequestBody CreateBetDto createBetDto
     ) throws UserNotFoundException, CoupleNotFoundException, BetTypeNotSupportedException, InvalidBetOptionDateException, BetOptionsNotSpecifiedException {
-        BetDto created = betService.createBet(createBetDto);
+        UUID creatorUuid = userService.currentUser(principal).uuid();
+        BetDto created = betService.createBet(createBetDto, creatorUuid);
         return ResponseEntity.created(location(created.uuid()))
                 .headers(jsonHeaders())
                 .body(created);
@@ -125,6 +132,7 @@ public class BetController {
             )
     })
     @PatchMapping("/{uuid}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<BetDto> updateBet(
             @Parameter(description = "UUID de la apuesta", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
             @PathVariable UUID uuid,
@@ -216,11 +224,13 @@ public class BetController {
     })
     @PostMapping("/{betUuid}/evidence")
     public ResponseEntity<EvidenceDto> submitBetEvidence(
+            @AuthenticationPrincipal Jwt principal,
             @Parameter(description = "UUID de la apuesta", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
             @PathVariable UUID betUuid,
             @Valid @RequestBody CreateEvidenceDto createEvidenceDto
     ) {
-        EvidenceDto created = evidenceService.submit(betUuid, createEvidenceDto);
+        UUID authorUuid = userService.currentUser(principal).uuid();
+        EvidenceDto created = evidenceService.submit(betUuid, createEvidenceDto, authorUuid);
         return ResponseEntity.created(location(created.uuid()))
                 .headers(jsonHeaders())
                 .body(created);
@@ -232,6 +242,7 @@ public class BetController {
     }
 
     @PatchMapping("/{betUuid}/options/{optionUuid}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<BetOptionDto> updateBetOptionRate(
             @PathVariable UUID optionUuid,
             @RequestParam java.math.BigDecimal currentRate) throws BetOptionNotFoundException {
@@ -239,6 +250,7 @@ public class BetController {
     }
 
     @DeleteMapping("/{betUuid}/options/{optionUuid}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> deleteBetOption(@PathVariable UUID optionUuid) throws BetOptionNotFoundException {
         betOptionService.delete(optionUuid);
         return ResponseEntity.noContent().build();
@@ -285,10 +297,12 @@ public class BetController {
     })
     @PostMapping("/{betUuid}/tickets")
     public ResponseEntity<BetTicketDto> createBetTicket(
+            @AuthenticationPrincipal Jwt principal,
             @Parameter(description = "UUID de la apuesta", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
             @PathVariable UUID betUuid,
             @Valid @RequestBody CreateBetTicketDto createBetTicketDto) throws BetOptionNotFoundException, BetClosedException, InvalidBetTicketQuantityException, NotEnoughCoinsException {
-        BetTicketDto created = betTicketService.create(betUuid, createBetTicketDto);
+        UUID userUuid = userService.currentUser(principal).uuid();
+        BetTicketDto created = betTicketService.create(betUuid, createBetTicketDto, userUuid);
         return ResponseEntity.created(location(created.uuid()))
                 .headers(jsonHeaders())
                 .body(created);
@@ -300,10 +314,33 @@ public class BetController {
     }
 
     @PatchMapping("/tickets/{ticketUuid}/resolve")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<BetTicketDto> resolveBetTicket(
             @PathVariable UUID ticketUuid,
             @RequestParam String state) {
         return ResponseEntity.ok().headers(jsonHeaders()).body(betTicketService.resolve(ticketUuid, state));
+    }
+
+    @Operation(
+            summary = "Liquidar un mercado",
+            description = "Cerrar la apuesta, pagar a los ganadores y marcar como perdidos el resto de tickets"
+    )
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Mercado liquidado con éxito",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = BetDto.class))
+            )
+    })
+    @PostMapping("/{uuid}/resolve")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<BetDto> resolveBet(
+            @Parameter(description = "UUID de la apuesta", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
+            @PathVariable UUID uuid,
+            @Parameter(description = "UUID de la opción ganadora", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
+            @RequestParam UUID winningOptionUuid) throws BetNotFoundException, BetOptionNotFoundException {
+        return ResponseEntity.ok().headers(jsonHeaders())
+                .body(betService.resolveBet(uuid, winningOptionUuid));
     }
 
     private static HttpHeaders jsonHeaders() {

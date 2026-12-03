@@ -21,10 +21,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 @Service
@@ -51,12 +52,15 @@ public class BetTicketService {
         requireBet(betUuid);
 
         // Crear una Specification que combine los parámetros que no sean nulos de todos los posibles
+        Specification<BetTicket> betFilter = TicketSpecification.ticketBetUuidEquals(betUuid);
         Specification<BetTicket> authorFilter = TicketSpecification.ticketUserUuidEquals(authorID);
         Specification<BetTicket> optionFilter = TicketSpecification.ticketOptionTypeEquals(option);
+        Specification<BetTicket> dateFilter = TicketSpecification.ticketCreatedDateAfterOrEqual(date);
 
-        // TODO - Añadir el filtro de la fecha
-
-        Specification<BetTicket> specification = Specification.where(authorFilter).and(optionFilter);
+        Specification<BetTicket> specification = Specification.where(betFilter)
+                .and(authorFilter)
+                .and(optionFilter)
+                .and(dateFilter);
 
         List<BetTicket> results =  ticketRepository.findAll(specification);
 
@@ -68,12 +72,12 @@ public class BetTicketService {
     }
 
     @Transactional
-    public BetTicketDto create(UUID betUuid, CreateBetTicketDto createBetTicketDto) throws BetOptionNotFoundException, BetClosedException, InvalidBetTicketQuantityException, NotEnoughCoinsException {
+    public BetTicketDto create(UUID betUuid, CreateBetTicketDto createBetTicketDto, UUID userUuid) throws BetOptionNotFoundException, BetClosedException, InvalidBetTicketQuantityException, NotEnoughCoinsException {
         // Comprobar que la apuesta existe
         Bet bet = requireBet(betUuid);
 
-        // Comprobar que el usuario existe
-        User user = requireUser(createBetTicketDto.userUUID());
+        // Comprobar que el usuario existe (identidad tomada del JWT, no del body)
+        User user = requireUser(userUuid);
 
         // Comprobar que la opción existe dentro de la apuesta
         BetOption selectedOption = null;
@@ -93,14 +97,19 @@ public class BetTicketService {
             throw new BetClosedException(bet.getUuid());
         }
 
+        // No se pueden comprar tickets en mercados cuya fecha de cierre ya pasó
+        if(bet.getEndDate() == null || bet.getEndDate().isBefore(Instant.now())) {
+            throw new BetClosedException(bet.getUuid());
+        }
+
         // Comprobar que la cantidad especificada es
         Integer quantity = createBetTicketDto.quantity();
         if (quantity == null || quantity <= 0) {
             throw new InvalidBetTicketQuantityException(quantity);
         }
 
-        // Comprobar que el usuario tiene fondos suficientes para realizar la apuesta
-        BigDecimal totalAmount = selectedOption.getCurrentRate().multiply(BigDecimal.valueOf(quantity));
+        // El coste del ticket son las monedas apostadas
+        BigDecimal totalAmount = BigDecimal.valueOf(quantity);
         if (user.getCoins().compareTo(totalAmount) < 0) {
             throw new NotEnoughCoinsException(user.getCoins(), totalAmount);
         }
@@ -122,15 +131,21 @@ public class BetTicketService {
         // Guardar el ticket en la base de datos
         BetTicket createdTicket = ticketRepository.save(ticket);
 
-        // Actualizar el número de opciones asociadas a una opción
+        // Actualizar el pool de la opción elegida
         selectedOption.setTotalPool(selectedOption.getTotalPool() + quantity);
 
-        // Obtener el número total de options
-        Integer totalOptions = bet.getBetOptions().stream().map(BetOption::getTotalPool).reduce(0, Integer::sum);
+        // Obtener el pool total del mercado
+        int totalPool = bet.getBetOptions().stream()
+                .mapToInt(BetOption::getTotalPool)
+                .sum();
 
-        // Actualizar los rates de todas las opciones
+        // Recalcular las cuotas decimales: rate = totalPool / pool de la opción (siempre >= 1)
         for (BetOption option: bet.getBetOptions()) {
-            option.setCurrentRate(BigDecimal.valueOf(option.getTotalPool().doubleValue()/totalOptions.doubleValue()));
+            BigDecimal rate = option.getTotalPool() <= 0
+                    ? BigDecimal.valueOf(totalPool)
+                    : BigDecimal.valueOf(totalPool)
+                            .divide(BigDecimal.valueOf(option.getTotalPool()), 4, RoundingMode.HALF_UP);
+            option.setCurrentRate(rate.max(BigDecimal.ONE));
         }
 
         // Guardar la apuesta modificada
@@ -145,10 +160,35 @@ public class BetTicketService {
         if (state == null || state.isBlank()) {
             throw new IllegalArgumentException("State is required");
         }
+
+        TicketState targetState;
+        try {
+            targetState = TicketState.valueOf(state.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException exception) {
+            throw new IllegalArgumentException("State must be REDEEMED or LOST");
+        }
+        if (targetState != TicketState.REDEEMED && targetState != TicketState.LOST) {
+            throw new IllegalArgumentException("State must be REDEEMED or LOST");
+        }
+
         BetTicket ticket = ticketRepository.findById(uuid)
                 .orElseThrow(() -> new BetTicketNotFoundException(uuid));
-        // TODO - Comprobar esto
-        ticket.setState(TicketState.PENDING);
+
+        // Idempotencia: un ticket ya resuelto no se vuelve a pagar
+        if (ticket.getState() != TicketState.PENDING) {
+            return toDto(ticket);
+        }
+
+        if (targetState == TicketState.REDEEMED) {
+            BigDecimal payout = BigDecimal.valueOf(ticket.getQuantity())
+                    .multiply(BigDecimal.valueOf(ticket.getRate().doubleValue()))
+                    .setScale(2, RoundingMode.HALF_UP);
+            User user = ticket.getUser();
+            user.setCoins(user.getCoins().add(payout));
+            userRepository.save(user);
+        }
+
+        ticket.setState(targetState);
         ticket.setResolvedDate(Instant.now());
         return toDto(ticketRepository.save(ticket));
     }
@@ -172,7 +212,8 @@ public class BetTicketService {
                 ticket.getRate(),
                 ticket.getQuantity(),
                 ticket.getState(),
-                ticket.getCreatedDate()
+                ticket.getCreatedDate(),
+                ticket.getResolvedDate()
         );
     }
 }

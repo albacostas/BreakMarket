@@ -288,7 +288,8 @@ export const betService = {
           option: option?.description || ticket.optionUuid,
           amount: ticket.quantity,
           odds: ticket.rate,
-          potential: Number((ticket.quantity * ticket.rate).toFixed(2)),
+          // Un ticket LOST está resuelto pero no devuelve fichas.
+          potential: ticket.state === 'LOST' ? 0 : Number((ticket.quantity * ticket.rate).toFixed(2)),
           status: ticket.state === 'PENDING' ? 'ACTIVE' : 'RESOLVED',
         }
       })

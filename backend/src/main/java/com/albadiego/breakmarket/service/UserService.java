@@ -4,10 +4,12 @@ import com.albadiego.breakmarket.dto.UserDto;
 import com.albadiego.breakmarket.exceptions.*;
 import com.albadiego.breakmarket.model.User;
 import com.albadiego.breakmarket.repository.UserRepository;
+import com.albadiego.breakmarket.security.Auth0Claims;
 import com.albadiego.breakmarket.utils.enums.UserRole;
 import com.albadiego.breakmarket.utils.patch.JsonPatchValidation;
 import com.albadiego.breakmarket.utils.specifications.UserSpecification;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -48,6 +50,17 @@ public class UserService {
                 .findById(uuid)
                 .map(this::toDto)
                 .orElseThrow( () -> new UserNotFoundException(uuid) );
+    }
+
+    public UserDto currentUser(Jwt principal) {
+        String email = Auth0Claims.requireVerifiedEmail(principal);
+        return userRepository.findByEmailIgnoreCase(email)
+                .map(this::toDto)
+                .orElseGet(() -> syncOAuthUser(
+                        email,
+                        principal.getClaimAsString("https://breakmarket-api/name"),
+                        principal.getClaimAsString("https://breakmarket-api/nickname"),
+                        Auth0Claims.requireRole(principal)));
     }
 
     @Transactional

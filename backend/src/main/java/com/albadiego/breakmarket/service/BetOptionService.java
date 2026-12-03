@@ -7,6 +7,7 @@ import com.albadiego.breakmarket.model.Bet;
 import com.albadiego.breakmarket.model.BetOption;
 import com.albadiego.breakmarket.repository.BetOptionRepository;
 import com.albadiego.breakmarket.repository.BetRepository;
+import com.albadiego.breakmarket.repository.BetTicketRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,10 +21,13 @@ public class BetOptionService {
 
     private final BetOptionRepository optionRepository;
     private final BetRepository betRepository;
+    private final BetTicketRepository ticketRepository;
 
-    public BetOptionService(BetOptionRepository optionRepository, BetRepository betRepository) {
+    public BetOptionService(BetOptionRepository optionRepository, BetRepository betRepository,
+                            BetTicketRepository ticketRepository) {
         this.optionRepository = optionRepository;
         this.betRepository = betRepository;
+        this.ticketRepository = ticketRepository;
     }
 
     public List<BetOption> findByBet(UUID betUuid) {
@@ -44,11 +48,16 @@ public class BetOptionService {
             throw new IllegalArgumentException("Description and a positive rate are required");
         }
 
+        // Añadir opciones a un mercado con tickets rompería el reparto de pools
+        if (!ticketRepository.findByBetUuid(betUuid).isEmpty()) {
+            throw new IllegalStateException("No se pueden añadir opciones a una apuesta que ya tiene tickets");
+        }
+
         BetOption option = new BetOption();
         option.setBet(bet);
         option.setDescription(description);
         option.setCurrentRate(currentRate);
-        option.setTotalPool(0);
+        option.setTotalPool(1);
         return toDto(optionRepository.save(option));
     }
 

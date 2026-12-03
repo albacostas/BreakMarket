@@ -4,16 +4,19 @@ import com.albadiego.breakmarket.dto.*;
 import com.albadiego.breakmarket.exceptions.*;
 import com.albadiego.breakmarket.model.Bet;
 import com.albadiego.breakmarket.model.BetOption;
+import com.albadiego.breakmarket.model.BetTicket;
 import com.albadiego.breakmarket.model.Couple;
 import com.albadiego.breakmarket.model.Person;
 import com.albadiego.breakmarket.model.User;
 import com.albadiego.breakmarket.repository.BetRepository;
+import com.albadiego.breakmarket.repository.BetTicketRepository;
 import com.albadiego.breakmarket.repository.CoupleRepository;
 import com.albadiego.breakmarket.repository.PersonRepository;
 import com.albadiego.breakmarket.repository.UserRepository;
 import com.albadiego.breakmarket.utils.enums.BetState;
 import com.albadiego.breakmarket.utils.enums.BetType;
 import com.albadiego.breakmarket.utils.enums.CoupleState;
+import com.albadiego.breakmarket.utils.enums.TicketState;
 import com.albadiego.breakmarket.utils.patch.JsonPatch;
 import com.albadiego.breakmarket.utils.patch.JsonPatchOperation;
 import com.albadiego.breakmarket.utils.patch.JsonPatchValidation;
@@ -26,6 +29,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -39,6 +43,7 @@ import java.util.stream.Stream;
 public class BetService {
 
     private final BetRepository betRepository;
+    private final BetTicketRepository betTicketRepository;
     private final UserRepository userRepository;
     private final CoupleRepository coupleRepository;
     private final PersonRepository personRepository;
@@ -46,7 +51,7 @@ public class BetService {
     private final PatchUtils patchUtils;
 
     public List<BetDto> findAllOpenBets() {
-        return betRepository.findByState("OPEN").stream()
+        return betRepository.findByState(BetState.ACTIVE.name()).stream()
                 .map(this::toDto)
                 .toList();
     }
@@ -58,9 +63,9 @@ public class BetService {
     }
 
     @Transactional
-    public BetDto createBet(CreateBetDto dto) throws UserNotFoundException, CoupleNotFoundException, BetTypeNotSupportedException, InvalidBetOptionDateException, BetOptionsNotSpecifiedException {
-        User creator = userRepository.findById(dto.creatorUuid())
-                .orElseThrow(() -> new UserNotFoundException(dto.creatorUuid()));
+    public BetDto createBet(CreateBetDto dto, UUID creatorUuid) throws UserNotFoundException, CoupleNotFoundException, BetTypeNotSupportedException, InvalidBetOptionDateException, BetOptionsNotSpecifiedException {
+        User creator = userRepository.findById(creatorUuid)
+                .orElseThrow(() -> new UserNotFoundException(creatorUuid));
 
         Couple couple = coupleRepository.findById(dto.coupleUuid())
                 .orElseThrow(() -> new CoupleNotFoundException(dto.coupleUuid()));
@@ -86,7 +91,7 @@ public class BetService {
         // Crear las opciones dependiendo del tipo de apuesta
         if(betType.equals(BetType.DATE)) {
             // Comprobar si las opciones son válidas o no
-            if(dto.options() == null) {
+            if(dto.options() == null || dto.options().isEmpty()) {
                 throw new BetOptionsNotSpecifiedException();
             }
 
@@ -114,7 +119,7 @@ public class BetService {
                 BetOption betOption = new BetOption();
                 betOption.setBet(bet);
                 betOption.setDescription(date.format(DateTimeFormatter.ofPattern("yyyy-MM-dd")));
-                betOption.setCurrentRate(BigDecimal.valueOf(1.0/numberOfOptions));
+                betOption.setCurrentRate(BigDecimal.valueOf(numberOfOptions));
                 betOption.setTotalPool(1);
 
                 // Añadir la opción a la lista
@@ -125,7 +130,7 @@ public class BetService {
         }
         else if(betType.equals(BetType.PERSON)) {
             // Comprobar si las opciones son válidas o no
-            if(dto.options() == null) {
+            if(dto.options() == null || dto.options().isEmpty()) {
                 throw new BetOptionsNotSpecifiedException();
             }
 
@@ -137,7 +142,7 @@ public class BetService {
                 BetOption betOption = new BetOption();
                 betOption.setBet(bet);
                 betOption.setDescription(person);
-                betOption.setCurrentRate(BigDecimal.valueOf(1.0/numberOfOptions));
+                betOption.setCurrentRate(BigDecimal.valueOf(numberOfOptions));
                 betOption.setTotalPool(1);
 
                 // Añadir la opción a la lista
@@ -151,14 +156,14 @@ public class BetService {
             BetOption betOptionYes = new BetOption();
             betOptionYes.setBet(bet);
             betOptionYes.setDescription("Sí");
-            betOptionYes.setCurrentRate(BigDecimal.valueOf(0.5));
+            betOptionYes.setCurrentRate(BigDecimal.valueOf(2));
             betOptionYes.setTotalPool(1);
 
             // Crear la opción para NO
             BetOption betOptionNo = new BetOption();
             betOptionNo.setBet(bet);
             betOptionNo.setDescription("No");
-            betOptionNo.setCurrentRate(BigDecimal.valueOf(0.5));
+            betOptionNo.setCurrentRate(BigDecimal.valueOf(2));
             betOptionNo.setTotalPool(1);
 
             bet.setBetOptions(List.of(betOptionYes, betOptionNo));
@@ -212,14 +217,78 @@ public class BetService {
         // Convertir el JSON Node de vuelta a DTO
         BetDto updatedDto = mapper.convertValue(patched, BetDto.class);
 
-        // Aplicar los cambios del DTO al objeto de la BD. Solo se puede modificar la descripción y el estado
+        // Validar la transición de estado: solo se permite ACTIVE -> CLOSED (no reabrir)
+        if (updatedDto.state() != null && updatedDto.state() != bet.getState()
+                && !(bet.getState() == BetState.ACTIVE && updatedDto.state() == BetState.CLOSED)) {
+            throw new IllegalStateException("Solo se permite pasar una apuesta de ACTIVE a CLOSED");
+        }
+
+        // Aplicar los cambios del DTO al objeto cargado de la BD. Solo se puede modificar la descripción y el estado
         bet.setDescription(updatedDto.description());
-        bet.setState(updatedDto.state());
+        if (updatedDto.state() != null) {
+            bet.setState(updatedDto.state());
+        }
 
-        // Actualizar la apuesta tras aplicar los cambios
-        Bet updated = mapper.convertValue(patched, Bet.class);
-        Bet saved =  betRepository.save(updated);
+        // Guardar la entidad cargada para no perder sus relaciones ni fechas
+        return toDto(betRepository.save(bet));
+    }
 
+    @Transactional
+    public BetDto resolveBet(UUID betUuid, UUID winningOptionUuid) throws BetNotFoundException, BetOptionNotFoundException {
+        Bet bet = betRepository.findById(betUuid)
+                .orElseThrow(() -> new BetNotFoundException(betUuid));
+
+        // Idempotencia: un mercado ya cerrado no se puede volver a liquidar
+        if (bet.getState() == BetState.CLOSED) {
+            throw new IllegalStateException("La apuesta " + betUuid + " ya está cerrada");
+        }
+
+        // La opción ganadora debe pertenecer a esta apuesta
+        BetOption winner = bet.getBetOptions().stream()
+                .filter(option -> option.getUuid().equals(winningOptionUuid))
+                .findFirst()
+                .orElseThrow(() -> new BetOptionNotFoundException(winningOptionUuid));
+
+        int total = bet.getBetOptions().stream()
+                .mapToInt(BetOption::getTotalPool)
+                .sum();
+        int winningPool = winner.getTotalPool();
+        BigDecimal finalRate = winningPool <= 0
+                ? BigDecimal.ONE
+                : BigDecimal.valueOf(total).divide(BigDecimal.valueOf(winningPool), 4, RoundingMode.HALF_UP);
+
+        Instant resolvedAt = Instant.now();
+        for (BetTicket ticket : bet.getBetTickets()) {
+            if (ticket.getState() != TicketState.PENDING) {
+                continue;
+            }
+
+            BigDecimal payout;
+            if (winningPool <= 0) {
+                // Nadie apostó por el ganador: se reembolsa a todos
+                payout = BigDecimal.valueOf(ticket.getQuantity());
+                ticket.setState(TicketState.REDEEMED);
+            } else if (ticket.getOption().getUuid().equals(winningOptionUuid)) {
+                payout = BigDecimal.valueOf(ticket.getQuantity())
+                        .multiply(finalRate)
+                        .setScale(2, RoundingMode.HALF_UP);
+                ticket.setRate(finalRate.floatValue());
+                ticket.setState(TicketState.REDEEMED);
+            } else {
+                ticket.setState(TicketState.LOST);
+                ticket.setResolvedDate(resolvedAt);
+                continue;
+            }
+
+            User user = ticket.getUser();
+            user.setCoins(user.getCoins().add(payout));
+            userRepository.save(user);
+            ticket.setResolvedDate(resolvedAt);
+        }
+
+        bet.setState(BetState.CLOSED);
+        Bet saved = betRepository.save(bet);
+        betTicketRepository.saveAll(bet.getBetTickets());
         return toDto(saved);
     }
 

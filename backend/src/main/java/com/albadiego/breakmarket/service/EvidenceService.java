@@ -109,9 +109,9 @@ public class EvidenceService {
     }
 
     @Transactional
-    public EvidenceDto submit(UUID betUuid, CreateEvidenceDto createEvidenceDto) {
+    public EvidenceDto submit(UUID betUuid, CreateEvidenceDto createEvidenceDto, UUID authorUuid) {
         Bet bet = requireBet(betUuid);
-        User author = requireUser(createEvidenceDto.authorUUID());
+        User author = requireUser(authorUuid);
         String comment = createEvidenceDto.comment();
 
         if (comment == null || comment.isBlank()) {
@@ -130,8 +130,9 @@ public class EvidenceService {
     @Transactional
     public EvidenceDto review(UUID uuid, UUID reviewerUuid, String state) {
         User reviewer = requireUser(reviewerUuid);
-        if (state == null || (!"VALIDATED".equalsIgnoreCase(state)
-                && !"NOT_ACCEPTED".equalsIgnoreCase(state))) {
+        String normalizedState = state == null ? null : state.trim().toUpperCase(java.util.Locale.ROOT);
+        if (normalizedState == null || (!"VALIDATED".equals(normalizedState)
+                && !"NOT_ACCEPTED".equals(normalizedState))) {
             throw new IllegalArgumentException("Review state must be VALIDATED or NOT_ACCEPTED");
         }
 
@@ -145,7 +146,7 @@ public class EvidenceService {
 
         evidence.setReviewer(reviewer);
         evidence.setReviewedDate(Instant.now());
-        evidence.setState(Enum.valueOf(EvidenceState.class, state));
+        evidence.setState(EvidenceState.valueOf(normalizedState));
         return toDto(evidenceRepository.save(evidence));
     }
 
@@ -166,7 +167,9 @@ public class EvidenceService {
                 evidence.getAuthor().getUuid(),
                 evidence.getComment(),
                 evidence.getSubmittedDate(),
-                evidence.getState()
+                evidence.getState(),
+                evidence.getReviewer() == null ? null : evidence.getReviewer().getUuid(),
+                evidence.getReviewedDate()
         );
     }
 }

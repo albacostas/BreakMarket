@@ -16,7 +16,6 @@ import java.util.Map;
 
 @RestControllerAdvice
 public class ErrorController extends ResponseEntityExceptionHandler {
-    /**
     // Captura los errores de argumentos inválidos enviados a los servicios
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<String> handleIllegalArgumentException(IllegalArgumentException exception) {
@@ -29,6 +28,7 @@ public class ErrorController extends ResponseEntityExceptionHandler {
         return new ResponseEntity<>(exception.getMessage(), HttpStatus.CONFLICT);
     }
 
+    /*
     // Captura los errores al aplicar un JSON Patch
     @ExceptionHandler(JsonPatchFailedException.class)
     public ResponseEntity<String> handleJsonPatchFailedException(JsonPatchFailedException exception) {
