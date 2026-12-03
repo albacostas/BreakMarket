@@ -71,6 +71,11 @@ public class CoupleService {
             throw new InvalidCoupleSizeException(couple.members());
         }
 
+        // La pareja debe estar formada por dos personas distintas
+        if(couple.members().get(0).equals(couple.members().get(1))) {
+            throw new IllegalArgumentException("Los dos miembros de la pareja deben ser distintos");
+        }
+
         // Buscar las Personas integrantes de la pareja
         Person personA = personRepository.findById(couple.members().get(0))
                 .orElseThrow( () -> new PersonNotFoundException(couple.members().get(0)));

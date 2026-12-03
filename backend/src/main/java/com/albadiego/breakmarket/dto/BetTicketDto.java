@@ -21,7 +21,9 @@ public record BetTicketDto (
         Integer quantity,
         @Schema(description = "Estado del ticket", example = "PENDING")
         TicketState state,
-        // TODO - Comprobar fechas
-        Instant createdDate
+        @Schema(description = "Fecha de creación del ticket", accessMode = Schema.AccessMode.READ_ONLY)
+        Instant createdDate,
+        @Schema(description = "Fecha de resolución del ticket", example = "2026-12-03T10:00:00Z", accessMode = Schema.AccessMode.READ_ONLY)
+        Instant resolvedDate
 
 ) {}

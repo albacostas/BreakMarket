@@ -68,6 +68,8 @@ export default function CreateMarket() {
     try {
       if (!user?.id) throw new Error('Debes iniciar sesión antes de crear un mercado.')
       if (!form.title.trim()) throw new Error('Escribe la pregunta del mercado.')
+      if (!form.closes_at) throw new Error('Indica la fecha y hora de cierre del mercado.')
+      if (new Date(form.closes_at).getTime() <= Date.now()) throw new Error('La fecha de cierre debe ser futura.')
       let couple = selectedCouple
       if (coupleMode === 'new') {
         const names = [form.person_a.trim(), form.person_b.trim()]

@@ -3,6 +3,7 @@ package com.albadiego.breakmarket.controller;
 import com.albadiego.breakmarket.dto.UserDto;
 import com.albadiego.breakmarket.exceptions.*;
 import com.albadiego.breakmarket.service.UserService;
+import com.albadiego.breakmarket.utils.enums.UserRole;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
@@ -13,6 +14,9 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.AllArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -81,6 +85,7 @@ public class UserController {
     })
     @PatchMapping("/{uuid}")
     public ResponseEntity<UserDto> updateUser(
+            @AuthenticationPrincipal Jwt principal,
             @Parameter(description = "UUID del usuario", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
             @PathVariable UUID uuid,
             @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Lista de instrucciones JSON Patch", required = true, content = @Content(
@@ -99,6 +104,10 @@ public class UserController {
                     )))
             @RequestBody List<Map<String, Object>> changes
     ) throws UserNotFoundException, UnsupportedPatchPathException {
+        UserDto currentUser = userService.currentUser(principal);
+        if (!currentUser.uuid().equals(uuid) && currentUser.role() != UserRole.ADMIN) {
+            throw new AccessDeniedException("Solo puedes modificar tu propio usuario");
+        }
         return ResponseEntity.ok(userService.updateUser(uuid, changes));
     };
 }

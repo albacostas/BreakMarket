@@ -121,7 +121,6 @@ export default function MarketDetail() {
       <section className="detail-header glass">
         <div className="detail-avatars"><img src={market.personA.avatar} alt={market.personA.name} /><div aria-hidden="true">VS</div><img src={market.personB.avatar} alt={market.personB.name} /></div>
         <div className="detail-title"><span className="bet-type-tag">{market.typeLabel}</span><h1>{market.title}</h1><div className="detail-meta"><b className="open-status">{['ACTIVE', 'OPEN'].includes(market.status) ? 'Abierto' : 'Cerrado'}</b><span><Clock3 size={14} /> {market.closing}</span><span><CircleDollarSign size={14} /> {market.volume.toLocaleString('es-ES')} 💔</span></div></div>
-        <span className="api-note">La API permite resolver tickets, no mercados</span>
       </section>
 
       <div className="detail-grid">

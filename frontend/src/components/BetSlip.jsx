@@ -16,10 +16,11 @@ export default function BetSlip() {
 
   const quota = selection.option.odds || (selection.option.label?.toLowerCase().startsWith('sí') ? selection.market.yesOdds : selection.market.noOdds)
   const balance = user?.balance || 0
-  const safeAmount = Math.max(0, Number(amount) || 0)
-  const cost = safeAmount * quota
-  const returnAmount = cost.toFixed(2)
-  const maxAmount = quota > 0 ? Math.floor(balance / quota) : 0
+  const safeAmount = Math.max(0, Math.floor(Number(amount) || 0))
+  // El backend cobra exactamente las fichas apostadas (quantity); la cuota solo estima el premio.
+  const cost = safeAmount
+  const returnAmount = (safeAmount * quota).toFixed(2)
+  const maxAmount = Math.floor(balance)
 
   const confirm = async () => {
     if (!hasValidUser || safeAmount < 1 || cost > balance) {
@@ -61,7 +62,7 @@ export default function BetSlip() {
               {[10, 50, 100].map((v) => <button key={v} type="button" onClick={() => setAmount(safeAmount + v)}>+{v}</button>)}
               <button type="button" onClick={() => setAmount(maxAmount)}>MAX</button>
             </div>
-            <div className="return-box"><span>Premio potencial</span><strong>{returnAmount} <b>💔</b></strong></div>
+            <div className="return-box"><span>Coste {cost} 💔 · Premio potencial</span><strong>{returnAmount} <b>💔</b></strong></div>
             {error && <div className="form-error" role="alert">{error}</div>}
             <button className="confirm-bet" disabled={submitting || !hasValidUser || safeAmount < 1 || cost > balance} onClick={confirm}>
               {submitting ? 'Sellando...' : hasValidUser ? 'Confirmar jugada' : 'Inicia sesión con un usuario real'}

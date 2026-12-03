@@ -3,6 +3,7 @@ package com.albadiego.breakmarket.controller;
 import com.albadiego.breakmarket.dto.BetDto;
 import com.albadiego.breakmarket.dto.EvidenceDto;
 import com.albadiego.breakmarket.service.EvidenceService;
+import com.albadiego.breakmarket.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
@@ -15,6 +16,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
@@ -31,6 +35,7 @@ import java.util.UUID;
 public class EvidenceController {
 
     private final EvidenceService evidenceService;
+    private final UserService userService;
 
     @Operation(
             summary = "Obtener una lista de todas las pruebas",
@@ -78,11 +83,13 @@ public class EvidenceController {
     }
 
     @PatchMapping("/{uuid}/review")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<EvidenceDto> reviewEvidence(
+            @AuthenticationPrincipal Jwt principal,
             @PathVariable UUID uuid,
-            @RequestParam UUID reviewerUuid,
             @RequestParam String state
     ) {
+        UUID reviewerUuid = userService.currentUser(principal).uuid();
         return ResponseEntity.ok().headers(jsonHeaders()).body(evidenceService.review(uuid, reviewerUuid, state));
     }
 
