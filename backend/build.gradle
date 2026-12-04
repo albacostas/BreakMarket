@@ -46,9 +46,12 @@ dependencies {
     implementation "org.springdoc:springdoc-openapi-starter-webmvc-scalar:3.2.0"
 
     // Dependencias para Seguridad
-    implementation 'org.springframework.boot:spring-boot-starter-security'
-    testImplementation 'org.springframework.boot:spring-boot-starter-security-test'
-    implementation 'org.springframework.boot:spring-boot-starter-oauth2-resource-server'
+    implementation "org.springframework.boot:spring-boot-starter-security"
+    testImplementation "org.springframework.boot:spring-boot-starter-security-test"
+    implementation "org.springframework.boot:spring-boot-starter-oauth2-resource-server"
+
+    // Dependencias para HATEOAS
+    implementation "org.springframework.boot:spring-boot-starter-hateoas"
 }
 
 tasks.named('test') {
