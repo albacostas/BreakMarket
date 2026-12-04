@@ -177,17 +177,6 @@ public class BetController {
         return ResponseEntity.ok().headers(jsonHeaders()).body(betService.findOptionsByBet(betUuid));
     }
 
-    @PostMapping("/{betUuid}/options")
-    public ResponseEntity<BetOptionDto> createBetOption(
-            @PathVariable UUID betUuid,
-            @RequestParam String description,
-            @RequestParam java.math.BigDecimal currentRate) {
-        BetOptionDto created = betOptionService.create(betUuid, description, currentRate);
-        return ResponseEntity.created(location(created.uuid()))
-                .headers(jsonHeaders())
-                .body(created);
-    }
-
     @Operation(
             summary = "Obtener las pruebas asociadas a una apuesta",
             description = "Buscar todas las pruebas asociadas a una apuesta identificada por su UUID, aplicando los filtros correspondientes"
@@ -237,24 +226,20 @@ public class BetController {
                 .body(created);
     }
 
+    @Operation(
+            summary = "Ver los detalles de una opción de la apuesta",
+            description = "Consultar la información detallada de una opción de la apuesta especificada"
+    )
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "202",
+                    description = "Detalles de la opción obtenidos",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = BetOptionDto.class))
+            )
+    })
     @GetMapping("/{betUuid}/options/{optionUuid}")
     public ResponseEntity<BetOptionDto> getBetOption(@PathVariable UUID optionUuid) throws BetOptionNotFoundException {
         return ResponseEntity.ok().headers(jsonHeaders()).body(betOptionService.findById(optionUuid));
-    }
-
-    @PatchMapping("/{betUuid}/options/{optionUuid}")
-    @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<BetOptionDto> updateBetOptionRate(
-            @PathVariable UUID optionUuid,
-            @RequestParam java.math.BigDecimal currentRate) throws BetOptionNotFoundException {
-        return ResponseEntity.ok().headers(jsonHeaders()).body(betOptionService.updateRate(optionUuid, currentRate));
-    }
-
-    @DeleteMapping("/{betUuid}/options/{optionUuid}")
-    @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<Void> deleteBetOption(@PathVariable UUID optionUuid) throws BetOptionNotFoundException {
-        betOptionService.delete(optionUuid);
-        return ResponseEntity.noContent().build();
     }
 
     @Operation(
@@ -310,29 +295,6 @@ public class BetController {
     }
 
     @Operation(
-            summary = "Ver los detalles de un pedido",
-            description = "Obtener los detalles del pedidos especificado"
-    )
-    @ApiResponses(value = {
-            @ApiResponse(
-                    responseCode = "200",
-                    description = "Pedido obtenido con éxito",
-                    content = @Content(mediaType = "application/json", schema = @Schema(oneOf = { BetOrderDto.BetOrderView.class, BetOrderDto.BetOrderCompletedView.class, BetOrderDto.BetOrderFailedView.class }))
-            )
-    })
-    @GetMapping("/{betUuid}/orders/{orderUUID}")
-    @JsonView(BetOrderDto.BetOrderView.class)
-    public ResponseEntity<BetOrderDto> getBetOrders(
-            @Parameter(description = "UUID de la apuesta", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
-            @PathVariable UUID betUuid,
-            @Parameter(description = "UUID del pedido", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
-            @PathVariable UUID orderUUID
-    ) {
-        return ResponseEntity.ok().headers(jsonHeaders())
-                .body(betOrderService.findById(betUuid, orderUUID));
-    }
-
-    @Operation(
             summary = "Buscar una lista de todos los pedidos realizados para una apuesta",
             description = "Obtener una lista conteniendo todos los pedidos sobre alguna opción de una apuesta concreta"
     )
@@ -360,6 +322,29 @@ public class BetController {
     }
 
     @Operation(
+            summary = "Ver los detalles de un pedido",
+            description = "Obtener los detalles del pedidos especificado"
+    )
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Pedido obtenido con éxito",
+                    content = @Content(mediaType = "application/json", schema = @Schema(oneOf = { BetOrderDto.BetOrderView.class, BetOrderDto.BetOrderCompletedView.class, BetOrderDto.BetOrderFailedView.class }))
+            )
+    })
+    @GetMapping("/{betUuid}/orders/{orderUUID}")
+    @JsonView(BetOrderDto.BetOrderView.class)
+    public ResponseEntity<BetOrderDto> getBetOrders(
+            @Parameter(description = "UUID de la apuesta", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
+            @PathVariable UUID betUuid,
+            @Parameter(description = "UUID del pedido", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
+            @PathVariable UUID orderUUID
+    ) {
+        return ResponseEntity.ok().headers(jsonHeaders())
+                .body(betOrderService.findById(betUuid, orderUUID));
+    }
+
+    @Operation(
             summary = "Crear un pedido para obtener una posición sobre una opción de una apuesta concreta",
             description = "Crear un nuevo pedido para la compra de una opción para una apuesta concreta, bajo las condiciones especificadas"
     )
@@ -381,39 +366,25 @@ public class BetController {
                 .body(created);
     }
 
-    @GetMapping("/tickets/{ticketUuid}")
-    public ResponseEntity<BetTicketDto> getBetTicket(@PathVariable UUID ticketUuid) {
-        return ResponseEntity.ok().headers(jsonHeaders()).body(betTicketService.findById(ticketUuid));
-    }
-
-    @PatchMapping("/tickets/{ticketUuid}/resolve")
-    @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<BetTicketDto> resolveBetTicket(
-            @PathVariable UUID ticketUuid,
-            @RequestParam String state) {
-        return ResponseEntity.ok().headers(jsonHeaders()).body(betTicketService.resolve(ticketUuid, state));
-    }
-
     @Operation(
-            summary = "Liquidar un mercado",
-            description = "Cerrar la apuesta, pagar a los ganadores y marcar como perdidos el resto de tickets"
+            summary = "Eliminar un pedido que aún no ha sido ejecutado",
+            description = "Eliminar un pedido la compra de una opción para una apuesta concreta"
     )
     @ApiResponses(value = {
             @ApiResponse(
-                    responseCode = "200",
-                    description = "Mercado liquidado con éxito",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = BetDto.class))
+                    responseCode = "204",
+                    description = "Pedido eliminado con éxito"
             )
     })
-    @PostMapping("/{uuid}/resolve")
-    @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<BetDto> resolveBet(
+    @DeleteMapping("/{betUuid}/orders/{orderUUID}")
+    public ResponseEntity<Void> deleteBetOrder(
             @Parameter(description = "UUID de la apuesta", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
-            @PathVariable UUID uuid,
-            @Parameter(description = "UUID de la opción ganadora", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
-            @RequestParam UUID winningOptionUuid) throws BetNotFoundException, BetOptionNotFoundException {
-        return ResponseEntity.ok().headers(jsonHeaders())
-                .body(betService.resolveBet(uuid, winningOptionUuid));
+            @PathVariable UUID betUuid,
+            @Parameter(description = "UUID del pedido", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
+            @PathVariable UUID orderUUID ) throws BetOrderNotFoundException, BetOrderAlreadyExecutedException {
+        betOrderService.delete(betUuid, orderUUID);
+        return ResponseEntity.noContent()
+                .headers(jsonHeaders()).build();
     }
 
     private static HttpHeaders jsonHeaders() {

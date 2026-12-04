@@ -2,10 +2,7 @@ package com.albadiego.breakmarket.service;
 
 import com.albadiego.breakmarket.dto.CreateEvidenceDto;
 import com.albadiego.breakmarket.dto.EvidenceDto;
-import com.albadiego.breakmarket.exceptions.BetNotFoundException;
-import com.albadiego.breakmarket.exceptions.EvidenceNotFoundException;
-import com.albadiego.breakmarket.exceptions.InvalidEvidenceStateException;
-import com.albadiego.breakmarket.exceptions.UserNotFoundException;
+import com.albadiego.breakmarket.exceptions.*;
 import com.albadiego.breakmarket.model.Bet;
 import com.albadiego.breakmarket.model.Couple;
 import com.albadiego.breakmarket.model.Evidence;
@@ -148,6 +145,21 @@ public class EvidenceService {
         evidence.setReviewedDate(Instant.now());
         evidence.setState(EvidenceState.valueOf(normalizedState));
         return toDto(evidenceRepository.save(evidence));
+    }
+
+    @Transactional
+    public void delete(UUID uuid) throws EvidenceNotFoundException, EvidenceAlreadyReviewedException {
+        // Comprobar que existe la prueba indicada
+        Evidence evidence = evidenceRepository.findById(uuid)
+                .orElseThrow(() -> new EvidenceNotFoundException(uuid));
+
+        // Comprobar que la apuesta no ha sido procesada
+        if(!evidence.getState().equals(EvidenceState.PENDING)) {
+            throw new EvidenceAlreadyReviewedException(uuid);
+        }
+
+        // Eliminar la apuesta de la BD
+        evidenceRepository.delete(evidence);
     }
 
     private Bet requireBet(UUID uuid) {

@@ -1,7 +1,12 @@
 package com.albadiego.breakmarket.controller;
 
 import com.albadiego.breakmarket.dto.BetDto;
+import com.albadiego.breakmarket.dto.BetOrderDto;
 import com.albadiego.breakmarket.dto.EvidenceDto;
+import com.albadiego.breakmarket.exceptions.BetOptionNotFoundException;
+import com.albadiego.breakmarket.exceptions.BetOrderNotFoundException;
+import com.albadiego.breakmarket.exceptions.EvidenceAlreadyReviewedException;
+import com.albadiego.breakmarket.exceptions.EvidenceNotFoundException;
 import com.albadiego.breakmarket.service.EvidenceService;
 import com.albadiego.breakmarket.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -82,7 +87,18 @@ public class EvidenceController {
         return ResponseEntity.ok().headers(jsonHeaders()).body(evidenceService.findById(uuid));
     }
 
-    @PatchMapping("/{uuid}/review")
+    @Operation(
+            summary = "Actualizar el estado de una prueba",
+            description = "Modifica el estado de una prueba aún no revisada"
+    )
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "202",
+                    description = "Prueba actualizada con éxito",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = EvidenceDto.class))
+            )
+    })
+    @PatchMapping("/{uuid}")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<EvidenceDto> reviewEvidence(
             @AuthenticationPrincipal Jwt principal,
@@ -91,6 +107,25 @@ public class EvidenceController {
     ) {
         UUID reviewerUuid = userService.currentUser(principal).uuid();
         return ResponseEntity.ok().headers(jsonHeaders()).body(evidenceService.review(uuid, reviewerUuid, state));
+    }
+
+    @Operation(
+            summary = "Eliminar una prueba",
+            description = "Eliminar una prueba enviada para una apuesta concreta que aún no ha sido revisada"
+    )
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "204",
+                    description = "Prueba eliminada con éxito"
+            )
+    })
+    @DeleteMapping("/{uuid}")
+    public ResponseEntity<Void> deleteEvidence(
+            @Parameter(description = "UUID de la prueba", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
+            @PathVariable UUID uuid) throws EvidenceNotFoundException, EvidenceAlreadyReviewedException {
+        evidenceService.delete(uuid);
+        return ResponseEntity.noContent()
+                .headers(jsonHeaders()).build();
     }
 
     private static HttpHeaders jsonHeaders() {

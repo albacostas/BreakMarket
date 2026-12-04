@@ -178,6 +178,21 @@ public class BetOrderService {
         return createdTicket;
     }
 
+    @Transactional
+    public void delete(UUID betUUID, UUID orderUUID) throws BetOrderNotFoundException, BetOrderAlreadyExecutedException {
+        // Comprobar que existe el pedido solicitado
+        BetOrder order = betOrderRepository.findById(orderUUID)
+                .orElseThrow(() -> new BetOrderNotFoundException(orderUUID));
+
+        // Comprobar que el pedido no ha sido ejecutado
+        if(!order.getStatus().equals(BetOrderStatus.PENDING)) {
+            throw new BetOrderAlreadyExecutedException(orderUUID);
+        }
+
+        // Eliminar el pedido de la base de datos
+        betOrderRepository.delete(order);
+    }
+
     private User requireUser(UUID uuid) {
         return userRepository.findById(uuid)
                 .orElseThrow(() -> new UserNotFoundException(uuid));
