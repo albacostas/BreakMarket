@@ -303,12 +303,12 @@ public class BetController {
                     responseCode = "200",
                     description = "Lista obtenida con éxito",
                     content = @Content(mediaType = "application/json", array = @ArraySchema(
-                            schema = @Schema(implementation = BetOrderDto.BetOrderView.class)
+                            schema = @Schema(implementation = BetOrderDto.BetOrderSummaryView.class)
                     ))
             )
     })
     @GetMapping("/{betUuid}/orders")
-    @JsonView(BetOrderDto.BetOrderView.class)
+    @JsonView(BetOrderDto.BetOrderSummaryView.class)
     public ResponseEntity<List<BetOrderDto>> getBetOrders(
             @Parameter(description = "UUID de la apuesta", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
             @PathVariable UUID betUuid,
@@ -333,7 +333,7 @@ public class BetController {
             )
     })
     @GetMapping("/{betUuid}/orders/{orderUUID}")
-    @JsonView(BetOrderDto.BetOrderView.class)
+    @JsonView(BetOrderDto.BetOrderSummaryView.class)
     public ResponseEntity<BetOrderDto> getBetOrders(
             @Parameter(description = "UUID de la apuesta", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
             @PathVariable UUID betUuid,
