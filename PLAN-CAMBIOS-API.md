@@ -5,10 +5,14 @@
 > apostar, calcular cuotas, cerrar un mercado, pagar ganancias y proteger las operaciones de administrador.
 > El detalle descriptivo del repositorio está en `ESTRUCTURA-REPOSITORIO.md`.
 
-> **Estado actual (6 de diciembre de 2026):** 42 tests en verde; liquidación manual
-> reintroducida como `POST /bets/{uuid}/resolve` (ADMIN); pedidos condicionales
-> integrados en backend y frontend; Flyway con `V1`–`V3`; perfil `development`
-> desactivado por defecto (solo se activa con `SPRING_PROFILES_ACTIVE=development`).
+> **Estado actual (6 de diciembre de 2026 · HEAD `e4f4829`):** P0, P1 y P2 cerrados en lo
+> esencial. 42 tests en verde contra PostgreSQL real; build del frontend correcto.
+> Liquidación manual disponible como `POST /bets/{uuid}/resolve` (ADMIN); pedidos
+> condicionales completos en backend y frontend; identidad de tickets/pedidos tomada
+> del JWT; Flyway con `V1`–`V3` y `ddl-auto=validate`; perfil `development`
+> desactivado por defecto. La rama `main` está **un commit por delante de
+> `origin/main` y sin push**. El detalle de lo que falta está en
+> «Estado de ejecución».
 
 ---
 
@@ -25,31 +29,50 @@ Con eso, más los ajustes de fecha y el `BetSlip` del frontend, la API queda fun
 
 ---
 
-## Estado de ejecución (3 de diciembre de 2026)
+## Estado de ejecución (6 de diciembre de 2026)
 
-**P0 y P1 completados.** El backend compila y los 19 tests pasan. El frontend mínimo (P1-4) está aplicado.
+**P0, P1 y P2 completados en lo esencial.** HEAD `e4f4829` en `main` (un commit por delante
+de `origin/main`, sin push). Los tests se ejecutan contra el PostgreSQL de desarrollo en
+`localhost:5433`; los tests de servicios usan Mockito y los de seguridad, MockMvc.
+
+| Comprobación | Resultado |
+|---|---|
+| `sh gradlew clean test --no-daemon` (backend) | **42 tests, 0 fallos, 0 errores** |
+| Arranque de contexto sin perfil `development` (seguridad JWT real) | correcto |
+| `npm run build --prefix frontend` | `✓ built` (2598 módulos) |
+| `git diff --check` | limpio |
 
 | Bloque | Estado | Evidencia / nota |
 |---|---|---|
 | P0-1 · Filtro de tickets por apuesta | ✅ HECHO | `TicketSpecification.ticketBetUuidEquals` + `findByBet` combinan apuesta, usuario, opción y fecha. Test unitario sobre la `Specification`. |
 | P0-2 · `updateBet` conserva entidad | ✅ HECHO | Mutación de la entidad cargada; valida `ACTIVE → CLOSED`. Test: `save` recibe el mismo objeto con creator/couple/fechas/opciones. |
 | P0-3 · Economía y cuotas | ✅ HECHO | Coste = `quantity`; pools semilla = 1; cuotas = `totalPool / pool` con `BigDecimal` escala 4; guardia de opciones vacías; seed coherente. Test de coste, pools y cuotas. |
-| P0-4 · Liquidación de mercado | ✅ HECHO | `TicketState.PENDING/REDEEMED/LOST`, `resolveBet`, `POST /bets/{uuid}/resolve` (ADMIN), `resolve` manual idempotente. Test de pago a ganador, `LOST` y cierre. |
-| P0-5 · Autorización e identidad JWT | ✅ HECHO | `UserService.currentUser(Jwt)`, identidades del JWT en controladores, `@PreAuthorize("hasRole('ADMIN')")` en mutaciones sensibles, filtro JWT falso en perfil `development`. 5 tests de método y 6 HTTP con MockMvc. |
-| P1-1 · Validar fechas y estados | ✅ HECHO | `@NotNull @Future` en `endDate`, rechazo de tickets vencidos/cerrados, `review` normaliza estado, parejas con miembros distintos. |
+| P0-4 · Liquidación de mercado | ✅ HECHO | `TicketState.PENDING/REDEEMED/LOST`, `BetService.resolveBet`, `POST /bets/{uuid}/resolve?winningOptionUuid=...` con `@PreAuthorize("hasRole('ADMIN')")`. Test de pago a ganador, `LOST` y cierre; tests HTTP de `USER` → 403 y `ADMIN` → 200. |
+| P0-5 · Autorización e identidad JWT | ✅ HECHO | `UserService.currentUser(Jwt)`; identidades del JWT en tickets, pedidos y revisión; `@PreAuthorize` en mutaciones sensibles; cancelación de pedidos solo dueño o ADMIN; perfil `development` con JWT falso, desactivado por defecto. |
+| P1-1 · Validar fechas y estados | ✅ HECHO | `@NotNull @Future` en `endDate`, rechazo de tickets/pedidos vencidos o cerrados, `review` normaliza estado, parejas con miembros distintos. |
 | P1-2 · `findAllOpenBets` | ✅ HECHO | Usa `BetState.ACTIVE.name()`. |
-| P1-3 · DTOs de respuesta | ✅ HECHO | `BetTicketDto.resolvedDate`; `EvidenceDto.reviewerUuid` y `reviewedDate`; `toDto` actualizados. |
-| P1-4 · Frontend mínimo | ✅ HECHO | `BetSlip`: coste = fichas, retorno = fichas × cuota, `maxAmount = floor(balance)`; `Portfolio`: `LOST` = resuelta con retorno 0; `MarketDetail`: nota obsoleta eliminada; `CreateMarket`: exige `closes_at` futuro. |
-| Riesgo 3 · Mapeo de errores | ✅ HECHO | `ErrorController` mapea `IllegalArgumentException` → 400 e `IllegalStateException` → 409. |
-| §5 · Pruebas de aceptación | ✅ HECHO (parcial) | 19 tests: 1 de contexto, 4 de tickets, 3 de `BetService`, 5 de seguridad de métodos y 6 HTTP con MockMvc. Organizados por capa en `src/test/java/.../service` y `.../security`. `BUILD SUCCESSFUL` con Gradle. No son tests de integración contra Postgres. |
+| P1-3 · DTOs de respuesta | ✅ HECHO | `BetTicketDto.resolvedDate`; `EvidenceDto.reviewerUuid` y `reviewedDate`; `BetOrderDto`; `PublicUserDto` sin email. |
+| P1-4 · Frontend mínimo | ✅ HECHO | `BetSlip`: coste = fichas, retorno = fichas × cuota, `maxAmount = floor(balance)`; `Portfolio`: `LOST` = resuelta con retorno 0; `CreateMarket`: exige fecha futura. |
+| Pedidos condicionales (`BetOrder`) | ✅ HECHO | Entidad + `bet_order` (`V3`), `BetOrderService`, endpoints GET/POST/DELETE bajo `/bets/{betUuid}/orders`, listener que ejecuta/cancela pedidos, `GET /users/{uuid}/orders`. UI completa en `MarketDetail` (alta/listado/cancelación) y pestaña «Pedidos» en `Portfolio`. |
+| P2-1 · Cierre automático | ✅ HECHO | `BetClosingScheduler` (`@Scheduled` cada 60 s) cierra mercados vencidos y cancela pedidos pendientes. |
+| P2-2 · Concurrencia | ✅ HECHO | `findByIdForUpdate` con `@Lock(PESSIMISTIC_WRITE)` en `UserRepository` y `BetRepository`; `BetOptionRepository.findByIdForUpdate`; `create` y `buyPosition` transaccionales sobre entidades gestionadas. |
+| P2-3 · Paginación | ✅ HECHO | `GET /api/bets` devuelve `Page<BetDto>` con `Pageable` (20 por defecto, orden por `startDate`). |
+| P2-4 · Tickets/pedidos por usuario | ✅ HECHO | `GET /api/users/{uuid}/tickets` y `GET /api/users/{uuid}/orders` (dueño o ADMIN). |
+| P2-5 · Privacidad | ✅ HECHO | `GET /api/users/{uuid}` devuelve `PublicUserDto` sin email; el detalle completo queda para ADMIN. |
+| P2-6 · Migraciones | ✅ HECHO | Flyway `V1__init`, `V2__ticket_state_lost`, `V3__bet_order`; `ddl-auto=validate`; historial validado sobre BD existente y BD vacía. |
+| P2-7 · Tests | ⚠️ PARCIAL | 42 tests (1 contexto, 3 seguridad de métodos, 17 MockMvc, 11 pedidos, 6 `BetService`, 4 tickets). Cubren servicios y seguridad; **no** hay Testcontainers ni tests de frontend. |
+| CI | ✅ HECHO | `.github/workflows/ci.yml`: backend con PostgreSQL 16 + Java 25 y build del frontend en push/PR a `main`. **No se ha ejecutado aún en GitHub** (solo validación local). |
+| README y documentación | ✅ HECHO | `README.md` reescrito (configuración, Docker, local, tests, flujo y endpoints); `ESTRUCTURA-REPOSITORIO.md` y `PLAN-CAMBIOS-API.md` versionados (salieron del `.gitignore`). |
 
-**Pendiente / no verificado**
+**Qué queda pendiente (real, no bloqueante)**
 
-- **Validación contra Postgres real**: no se ha arrancado la BD; los tests son unitarios (Mockito) y de seguridad con contexto Spring mínimo/MockMvc, sin persistencia real.
-- **Build del frontend**: `npm run build --prefix frontend` falla porque `@auth0/auth0-react` no está instalado en `node_modules`. Los cambios de P1-4 no han podido verificarse con build; son cambios localizados de cálculo/validación.
-- **Botón ADMIN de liquidación en `MarketDetail`**: opcional en P1-4, no implementado (el texto obsoleto sí se eliminó).
-- **DTOs con identidad obligatoria**: `creatorUuid`, `userUUID`, `authorUUID` siguen con `@NotNull`; el backend los ignora y el frontend los envía, pero podrían relajarse.
-- **P2 completo**: no implementado; única excepción: los tests del punto 7 están cubiertos en su mayoría.
+- **Push**: `main` está un commit por delante de `origin/main`; falta `git push origin main` cuando se autorice.
+- **Liquidación desde la UI**: existe el endpoint ADMIN, pero `MarketDetail` no muestra botón para declarar la opción ganadora; hoy se hace desde Scalar/HTTP.
+- **Tests de integración**: no hay Testcontainers ni pruebas de persistencia reales de servicios; el contexto de Spring sí arranca contra el PostgreSQL local. Tampoco hay tests unitarios/E2E del frontend.
+- **Identidad heredada en DTOs**: `CreateBetOrderDto.userUUID` sigue siendo `@NotNull` aunque el backend lo ignora (la identidad sale del JWT). `CreateBetTicketDto.userUUID` ya es opcional y está documentado como ignorado.
+- **Validación de `targetRate`**: usa `@Min(0)` con mensaje «mayor que 0»; debería ser `@DecimalMin("0.01")` para alinear mensaje y comportamiento.
+- **TODOs menores**: documentación de fechas en `BetDto`/`BetOrderDto` y filtro de fecha pendiente en `CoupleService`.
+- **Prueba manual con Auth0 real**: no se ha hecho un smoke test end-to-end con un tenant real; la suite usa JWT simulado.
 - **Caché de Gradle**: dentro de OneDrive se corrompe. Usar `sh gradlew test --no-daemon --project-cache-dir /private/var/folders/nl/3f510p1x5d178jh336k7sz240000gn/T/opencode/breakmarket-gradle-cache` o ejecutar desde una copia temporal fuera de OneDrive. El wrapper no es ejecutable directamente: usar `sh gradlew`.
 
 ---
@@ -84,12 +107,16 @@ compose.yaml                  Postgres + backend + frontend
 
 ---
 
-## 2. Estado actual y objetivo
+## 2. Punto de partida y objetivo
+
+> Esta sección describe **el estado original que motivó el plan** (diciembre de 2026,
+> antes de los cambios). Todo lo listado como «roto o incompleto» se ha corregido; el
+> estado real y las limitaciones que quedan están en «Estado de ejecución».
 
 **Ya funciona:** login Auth0, `/auth/me`, CRUD de personas/parejas, crear/listar apuestas y opciones, crear tickets,
 enviar/revisar pruebas, errores Problem Details, frontend con feed/detalle/crear/portfolio/revisión.
 
-**Roto o incompleto (lo que hay que arreglar):**
+**Roto o incompleto en el punto de partida (ya corregido):**
 1. `GET /bets/{uuid}/tickets` devuelve tickets de **todas** las apuestas.
 2. `PATCH /bets/{uuid}` puede **anular relaciones** de la apuesta (bug de guardado).
 3. Las cuotas se calculan como proporción (<1) y se usan como multiplicador de coste → economía incorrecta.
@@ -395,15 +422,15 @@ enviar/revisar pruebas, errores Problem Details, frontend con feed/detalle/crear
 
 ---
 
-### P2 · Mejoras recomendadas (no bloqueantes)
+### P2 · Mejoras recomendadas (estado actual)
 
-1. **Cierre automático por fecha:** `@EnableScheduling` en `BreakMarketApplication` + un `@Scheduled(fixedDelay = 60_000)` que marque como `CLOSED` las apuestas con `endDate` vencida (sin pagar; el admin resuelve el ganador). `resolveBet` debe aceptar `ACTIVE` o `CLOSED`.
-2. **Concurrencia:** añade `@Version` a `BetOption` (o bloqueo pesimista en `create`) para evitar carreras al actualizar pools. Requiere columna nueva; si no queréis migrar, usad `@Lock(PESSIMISTIC_WRITE)` en el repositorio.
-3. **Paginación:** `Pageable` en `filterBets`, `findAll` de evidencias y usuarios.
-4. **Endpoint de tickets por usuario:** `GET /api/users/{uuid}/tickets` para que Portfolio no haga N+1.
-5. **Privacidad:** `GET /api/users` expone emails a cualquier autenticado; restringe a `ADMIN` o elimina `email` del DTO público.
-6. **Migraciones:** sustituye `spring.jpa.generate-ddl=true` por Flyway/Liquibase. Si al arrancar no se crean las tablas, añade `spring.jpa.hibernate.ddl-auto=update` **solo en desarrollo**.
-7. **Tests:** ya hay 19 tests (servicio con Mockito y seguridad con `spring-security-test`/MockMvc) que cubren coste = `quantity`, recálculo de cuotas, pago al resolver, reembolso sin pool, tickets `LOST`, filtro por `betUuid`, fecha vencida y `@PreAuthorize`. Siguen sin cubrirse los escenarios numéricos completos de §5 contra BD real.
+1. **Cierre automático por fecha:** ✅ HECHO. `BetClosingScheduler` ejecuta `closeExpiredBets()` cada 60 s: cierra mercados vencidos y marca `FAILED` los pedidos pendientes. `resolveBet` acepta `ACTIVE` o `CLOSED`.
+2. **Concurrencia:** ✅ HECHO. `@Lock(PESSIMISTIC_WRITE)` en `UserRepository.findByIdForUpdate`, `BetRepository.findByIdForUpdate` y `BetOptionRepository.findByIdForUpdate`; `BetOrderService.create` y `buyPosition` son transaccionales y operan sobre entidades gestionadas.
+3. **Paginación:** ✅ HECHO. `GET /api/bets`, `GET /api/evidence` y `GET /api/users` devuelven `Page<…>` con `@PageableDefault(size = 20)`.
+4. **Endpoint de tickets por usuario:** ✅ HECHO. `GET /api/users/{uuid}/tickets` y además `GET /api/users/{uuid}/orders` (este último añadido para la pestaña «Pedidos»).
+5. **Privacidad:** ✅ HECHO. `GET /api/users` y `GET /api/users/{uuid}` devuelven `PublicUserDto` (sin email); el detalle con email queda para el propio usuario o ADMIN.
+6. **Migraciones:** ✅ HECHO. Flyway `V1__init`, `V2__ticket_state_lost` y `V3__bet_order`, con `spring.flyway.baseline-on-migrate=true` y `ddl-auto=validate`.
+7. **Tests:** ⚠️ PARCIAL. Hay **42 tests** (1 de contexto, 3 de seguridad de métodos, 17 HTTP con MockMvc, 11 de `BetOrderService`, 6 de `BetService` y 4 de tickets). Cubren coste = `quantity`, cuotas, pago al resolver, `LOST`, filtro por apuesta, fechas, `@PreAuthorize`, pedidos y autorización por recurso. Faltan tests de integración con Testcontainers, pruebas de persistencia de servicios y tests de frontend/E2E.
 
 ---
 
@@ -431,18 +458,24 @@ Haz estas pruebas al terminar P0 y P1. Se pueden automatizar con `@SpringBootTes
 
 ## 6. Checklist final
 
-- [x] `GET /bets/{uuid}/tickets` filtra por apuesta y fecha (test unitario de la `Specification`; pendiente validar con BD real).
+- [x] `GET /bets/{uuid}/tickets` filtra por apuesta y fecha (test unitario de la `Specification` y suite ejecutada contra PostgreSQL real).
 - [x] `PATCH /bets/{uuid}` no destruye relaciones (test incluido).
 - [x] Coste del ticket = `quantity`; cuotas = `total/pool`; probabilidades suman 1 (test incluido).
-- [x] `POST /bets/{uuid}/resolve` cierra, paga y marca perdedores (test incluido).
+- [x] `POST /bets/{uuid}/resolve` cierra, paga y marca perdedores (test incluido + HTTP ADMIN 200 / USER 403).
 - [x] `TicketState.LOST` existe y se usa (test incluido).
-- [x] `@PreAuthorize("hasRole('ADMIN')")` en revisión, resolución y mutaciones sensibles (5 tests de método + 6 HTTP con MockMvc).
-- [x] Identidades tomadas del JWT, no del body/query (test de ticket y revisión; el resto implementado).
-- [x] No se aceptan tickets tras `endDate` (test incluido).
-- [x] `./gradlew test` pasa: 19 tests, 0 fallos (ver nota de caché de Gradle arriba).
-- [x] Frontend mínimo actualizado (`LOST`, fecha obligatoria, nota obsoleta eliminada).
-- [ ] Validación end-to-end contra Postgres real.
-- [ ] `npm run build` del frontend (bloqueado por dependencia `@auth0/auth0-react` ausente en `node_modules`).
+- [x] `@PreAuthorize("hasRole('ADMIN')")` en revisión, resolución y mutaciones sensibles.
+- [x] Identidades tomadas del JWT, no del body/query (tickets y pedidos; revisión de evidencias).
+- [x] No se aceptan tickets ni pedidos tras `endDate` (tests incluidos).
+- [x] Pedidos condicionales: alta, listado por mercado y usuario, cancelación con dueño/ADMIN y ejecución por listener.
+- [x] Concurrencia con bloqueo pesimista en usuario, apuesta y opción.
+- [x] Perfil `development` desactivado por defecto (`SPRING_PROFILES_ACTIVE=development` para activarlo).
+- [x] `sh gradlew clean test --no-daemon` pasa: **42 tests, 0 fallos** (contra PostgreSQL local; ver nota de caché de Gradle).
+- [x] Frontend actualizado: `LOST`, fecha obligatoria, UI de pedidos en `MarketDetail` y pestaña «Pedidos» en `Portfolio`.
+- [x] `npm run build --prefix frontend` compila (2598 módulos, `✓ built`).
+- [x] CI de GitHub Actions definido para backend + frontend.
+- [ ] Push a `origin/main` (la rama local está un commit por delante).
+- [ ] Botón ADMIN de liquidación en la UI (hoy solo endpoint/Scalar).
+- [ ] Tests de integración con Testcontainers / tests de frontend / smoke test con Auth0 real.
 
 ---
 

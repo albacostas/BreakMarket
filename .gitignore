@@ -44,3 +44,5 @@ node_modules
 
 # Artefactos de build del frontend
 frontend/dist/
+
+PLAN-CAMBIOS-API.md
