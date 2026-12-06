@@ -2,9 +2,11 @@ package com.albadiego.breakmarket.security;
 
 import com.albadiego.breakmarket.controller.BetController;
 import com.albadiego.breakmarket.controller.EvidenceController;
+import com.albadiego.breakmarket.controller.UserController;
 import com.albadiego.breakmarket.dto.BetDto;
 import com.albadiego.breakmarket.dto.BetTicketDto;
 import com.albadiego.breakmarket.dto.EvidenceDto;
+import com.albadiego.breakmarket.dto.PublicUserDto;
 import com.albadiego.breakmarket.dto.UserDto;
 import com.albadiego.breakmarket.service.BetOptionService;
 import com.albadiego.breakmarket.service.BetService;
@@ -21,6 +23,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.config.EnableSpringDataWebSupport;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -36,6 +42,7 @@ import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -47,6 +54,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -65,6 +73,8 @@ class SecurityMockMvcAcceptanceTest {
     private static final UUID TICKET_UUID = UUID.randomUUID();
     private static final UUID EVIDENCE_UUID = UUID.randomUUID();
     private static final UUID REVIEWER_UUID = UUID.randomUUID();
+    private static final UUID OWN_USER_UUID = UUID.randomUUID();
+    private static final UUID OTHER_USER_UUID = UUID.randomUUID();
 
     @Autowired private WebApplicationContext context;
     @Autowired private BetService betService;
@@ -163,8 +173,82 @@ class SecurityMockMvcAcceptanceTest {
         verify(betTicketService).resolve(TICKET_UUID, "REDEEMED");
     }
 
+    @Test
+    void userGetsForbiddenWhenReadingAnotherUsersTickets() throws Exception {
+        when(userService.currentUser(any())).thenReturn(new UserDto(
+                OWN_USER_UUID, "user", "User", "user@example.com", BigDecimal.TEN, UserRole.USER));
+
+        mockMvc.perform(get("/api/users/{uuid}/tickets", OTHER_USER_UUID)
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_USER"))))
+                .andExpect(status().isForbidden());
+
+        verify(betTicketService, never()).findTicketsByUser(any());
+    }
+
+    @Test
+    void userGetsOwnTickets() throws Exception {
+        when(userService.currentUser(any())).thenReturn(new UserDto(
+                OWN_USER_UUID, "user", "User", "user@example.com", BigDecimal.TEN, UserRole.USER));
+        when(betTicketService.findTicketsByUser(OWN_USER_UUID)).thenReturn(List.of(new BetTicketDto(
+                TICKET_UUID, OWN_USER_UUID, BET_UUID, OPTION_UUID, 2.0f, 1,
+                TicketState.PENDING, Instant.now(), null)));
+
+        mockMvc.perform(get("/api/users/{uuid}/tickets", OWN_USER_UUID)
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_USER"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].uuid").value(TICKET_UUID.toString()))
+                .andExpect(jsonPath("$[0].userUuid").value(OWN_USER_UUID.toString()));
+
+        verify(betTicketService).findTicketsByUser(OWN_USER_UUID);
+    }
+
+    @Test
+    void adminGetsAnotherUsersTickets() throws Exception {
+        when(userService.currentUser(any())).thenReturn(new UserDto(
+                REVIEWER_UUID, "admin", "Admin", "admin@example.com", BigDecimal.TEN, UserRole.ADMIN));
+        when(betTicketService.findTicketsByUser(OWN_USER_UUID)).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/users/{uuid}/tickets", OWN_USER_UUID)
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
+                .andExpect(status().isOk());
+
+        verify(betTicketService).findTicketsByUser(OWN_USER_UUID);
+    }
+
+    @Test
+    void userGetsPublicProfileWithoutEmail() throws Exception {
+        when(userService.findUserByUuid(OWN_USER_UUID)).thenReturn(new PublicUserDto(
+                OWN_USER_UUID, "user", "User", BigDecimal.TEN, UserRole.USER));
+
+        mockMvc.perform(get("/api/users/{uuid}", OWN_USER_UUID)
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_USER"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.uuid").value(OWN_USER_UUID.toString()))
+                .andExpect(jsonPath("$.email").doesNotExist());
+
+        verify(userService).findUserByUuid(OWN_USER_UUID);
+    }
+
+    @Test
+    void userGetsPaginatedBets() throws Exception {
+        when(betService.filterBets(any(), any(), any(), any(), any(), any(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(new BetDto(
+                        BET_UUID, UUID.randomUUID(), UUID.randomUUID(), BetType.YES_NO,
+                        "¿Romperán?", BetState.ACTIVE, Instant.now(), Instant.now())),
+                        PageRequest.of(0, 1), 1));
+
+        mockMvc.perform(get("/api/bets")
+                        .param("size", "1")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_USER"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isArray())
+                .andExpect(jsonPath("$.content[0].uuid").value(BET_UUID.toString()))
+                .andExpect(jsonPath("$.totalElements").value(1));
+    }
+
     @TestConfiguration(proxyBeanMethods = false)
     @EnableWebMvc
+    @EnableSpringDataWebSupport
     @EnableWebSecurity
     @EnableMethodSecurity
     static class TestConfig {
@@ -194,6 +278,11 @@ class SecurityMockMvcAcceptanceTest {
         @Bean
         EvidenceController evidenceController(EvidenceService evidenceService, UserService userService) {
             return new EvidenceController(evidenceService, userService);
+        }
+
+        @Bean
+        UserController userController(UserService userService, BetTicketService betTicketService) {
+            return new UserController(userService, betTicketService);
         }
     }
 }

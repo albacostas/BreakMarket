@@ -47,6 +47,12 @@ public class BetTicketService {
         return ticketRepository.findByUserUuid(userUuid);
     }
 
+    public List<BetTicketDto> findTicketsByUser(UUID userUuid) {
+        return ticketRepository.findByUserUuid(userUuid).stream()
+                .map(this::toDto)
+                .toList();
+    }
+
     public List<BetTicketDto> findByBet(UUID betUuid, LocalDate date, UUID authorID, UUID option) {
         // Obligar a que se especifique un bet UUID
         requireBet(betUuid);
@@ -79,16 +85,14 @@ public class BetTicketService {
         // Comprobar que el usuario existe (identidad tomada del JWT, no del body)
         User user = requireUser(userUuid);
 
-        // Comprobar que la opción existe dentro de la apuesta
-        BetOption selectedOption = null;
-        for (BetOption option: bet.getBetOptions()) {
-            if(option.getUuid().equals(createBetTicketDto.optionUUID())) {
-                selectedOption = option;
-                break;
-            }
-        }
+        // Bloquear la opción para que dos compras concurrentes no se pisen al
+        // actualizar el pool (sin necesidad de migración ni @Version)
+        BetOption selectedOption = optionRepository.findByIdForUpdate(createBetTicketDto.optionUUID())
+                .orElseThrow(() -> new BetOptionNotFoundException(createBetTicketDto.optionUUID()));
 
-        if(selectedOption == null) {
+        // Comprobar que la opción pertenece a la apuesta
+        if(selectedOption.getBet() == null
+                || !bet.getUuid().equals(selectedOption.getBet().getUuid())) {
             throw new BetOptionNotFoundException(createBetTicketDto.optionUUID());
         }
 

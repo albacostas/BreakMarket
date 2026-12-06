@@ -90,6 +90,12 @@ class BetTicketServiceAcceptanceTest {
 
         when(betRepository.findById(BET_UUID)).thenReturn(Optional.of(bet));
         when(userRepository.findById(JWT_USER_UUID)).thenReturn(Optional.of(user));
+        when(optionRepository.findByIdForUpdate(any(UUID.class))).thenAnswer(invocation -> {
+            UUID uuid = invocation.getArgument(0);
+            return bet.getBetOptions().stream()
+                    .filter(option -> option.getUuid().equals(uuid))
+                    .findFirst();
+        });
         when(ticketRepository.save(any(BetTicket.class))).thenAnswer(invocation -> {
             BetTicket ticket = invocation.getArgument(0);
             if (ticket.getUuid() == null) {

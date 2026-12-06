@@ -17,8 +17,7 @@ import java.util.UUID;
     Recoger los datos para publicar una nueva apuesta.
 */
 public record CreateBetDto(
-        @NotNull(message = "El UUID del creador de la apuesta no puede ser nulo")
-        @Schema(description = "Identificador único del usuario que creó la apuesta", example = "123e4567-e89b-12d3-a456-426614174000")
+        @Schema(description = "Identificador único del usuario que creó la apuesta. Se ignora: la identidad se toma del JWT", example = "123e4567-e89b-12d3-a456-426614174000")
         UUID creatorUuid,
         @NotNull(message = "El UUID de la pareja sobre la que se realiza la apuesta no puede ser nulo")
         @Schema(description = "Identificador único de la pareja sobre la que se realiza la apuesta", example = "123e4567-e89b-12d3-a456-426614174000")

@@ -7,8 +7,7 @@ import jakarta.validation.constraints.NotNull;
 import java.util.UUID;
 
 public record CreateBetTicketDto(
-        @NotNull(message = "El UUID del usuario que realiza la apuesta no puede ser nulo")
-        @Schema(description = "Identificador único del usuario que compra el ticket", example = "123e4567-e89b-12d3-a456-426614174000")
+        @Schema(description = "Identificador único del usuario que compra el ticket. Se ignora: la identidad se toma del JWT", example = "123e4567-e89b-12d3-a456-426614174000")
         UUID userUUID,
         @NotNull(message = "El UUID de la opción por la que se apuesta no puede ser nulo")
         @Schema(description = "Identificador único de la opción dentro de la apuesta", example = "123e4567-e89b-12d3-a456-426614174000")

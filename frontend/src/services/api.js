@@ -95,6 +95,8 @@ export const mockActivity = [
 
 const fallback = (data) => Promise.resolve({ data })
 
+const unwrapPage = (data) => (Array.isArray(data) ? data : (data?.content ?? []))
+
 const useMocks = import.meta.env.VITE_USE_MOCKS === 'true'
 
 const avatarFor = (name = '') => `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=2E213B&color=F8F9FA&bold=true`
@@ -161,7 +163,7 @@ const getBackendMarkets = async (params = {}) => {
       type: params.type && params.type !== 'ALL' ? params.type : undefined,
     },
   })
-  return Promise.all(bets.map(async (bet) => {
+  return Promise.all(unwrapPage(bets).map(async (bet) => {
     const [{ data: couple }, { data: options }] = await Promise.all([
       api.get(`/couples/${bet.coupleUuid}`),
       api.get(`/bets/${bet.uuid}/options`),
@@ -235,7 +237,10 @@ export const evidenceService = {
       time: formatClosingDate(data.submittedDate),
     }
   },
-  pending: async () => (await api.get('/evidence', { params: { state: 'PENDING' } })).data,
+  pending: async () => {
+    const { data } = await api.get('/evidence', { params: { state: 'PENDING' } })
+    return unwrapPage(data)
+  },
   review: async (uuid, reviewerUuid, state) => (
     await api.patch(`/evidence/${uuid}/review`, null, { params: { reviewerUuid, state } })
   ).data,
@@ -275,7 +280,7 @@ export const betService = {
   portfolio: async (status, userId) => {
     if (!userId) return []
     const { data: bets } = await api.get('/bets')
-    const tickets = (await Promise.all(bets.map(async (bet) => {
+    const tickets = (await Promise.all(unwrapPage(bets).map(async (bet) => {
       const [{ data }, { data: options }] = await Promise.all([
         api.get(`/bets/${bet.uuid}/tickets`, { params: { authorID: userId } }),
         api.get(`/bets/${bet.uuid}/options`),
@@ -318,7 +323,7 @@ const normalizeUser = (user) => ({
 export const userService = {
   list: async () => {
     const { data } = await api.get('/users')
-    return data.map(normalizeUser)
+    return unwrapPage(data).map(normalizeUser)
   },
   me: async () => {
     return authService.me()

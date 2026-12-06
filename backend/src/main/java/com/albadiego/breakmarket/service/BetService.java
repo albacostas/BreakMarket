@@ -22,6 +22,8 @@ import com.albadiego.breakmarket.utils.patch.JsonPatchOperation;
 import com.albadiego.breakmarket.utils.patch.JsonPatchValidation;
 import com.albadiego.breakmarket.utils.specifications.BetSpecification;
 import lombok.AllArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -54,6 +56,19 @@ public class BetService {
         return betRepository.findByState(BetState.ACTIVE.name()).stream()
                 .map(this::toDto)
                 .toList();
+    }
+
+    @Transactional
+    public int closeExpiredBets() {
+        List<Bet> expiredBets = betRepository.findByStateAndEndDateBefore(
+                BetState.ACTIVE.name(), Instant.now());
+
+        for (Bet bet : expiredBets) {
+            bet.setState(BetState.CLOSED);
+        }
+
+        betRepository.saveAll(expiredBets);
+        return expiredBets.size();
     }
 
     public BetDto findById(UUID uuid) throws BetNotFoundException {
@@ -238,9 +253,15 @@ public class BetService {
         Bet bet = betRepository.findById(betUuid)
                 .orElseThrow(() -> new BetNotFoundException(betUuid));
 
-        // Idempotencia: un mercado ya cerrado no se puede volver a liquidar
-        if (bet.getState() == BetState.CLOSED) {
-            throw new IllegalStateException("La apuesta " + betUuid + " ya está cerrada");
+        // Idempotencia: un mercado solo se considera liquidado si está CLOSED y
+        // alguno de sus tickets ya tiene fecha de resolución. Si está CLOSED pero
+        // todos los tickets siguen PENDING (o no hay), todavía se puede liquidar.
+        boolean alreadyResolved = bet.getState() == BetState.CLOSED
+                && bet.getBetTickets() != null
+                && bet.getBetTickets().stream()
+                        .anyMatch(ticket -> ticket.getResolvedDate() != null);
+        if (alreadyResolved) {
+            throw new IllegalStateException("La apuesta " + betUuid + " ya está liquidada");
         }
 
         // La opción ganadora debe pertenecer a esta apuesta
@@ -292,13 +313,14 @@ public class BetService {
         return toDto(saved);
     }
 
-    public List<BetDto> filterBets(
+    public Page<BetDto> filterBets(
             UUID coupleId,
             UUID authorId,
             String description,
             String type,
             String state,
-            LocalDate startDate
+            LocalDate startDate,
+            Pageable pageable
     ) {
         // Crear una Specification que combine los parámetros que no sean nulos de todos los posibles
         Specification<Bet> coupleFilter = BetSpecification.betCoupleUuidEquals(coupleId);
@@ -316,12 +338,8 @@ public class BetService {
                 .and(startDateFilter);
 
         // Buscar apuestas dentro de la base de datos dependiendo de los parámetros que se hayan especificado
-        List<Bet> results = betRepository.findAll(specification);
-
-        return results
-                .stream()
-                .map(this::toDto)
-                .toList();
+        return betRepository.findAll(specification, pageable)
+                .map(this::toDto);
     }
 
     private BetDto toDto(Bet bet) {

@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -23,4 +24,8 @@ public interface BetRepository extends JpaRepository<Bet, UUID>, JpaSpecificatio
     // Devuelve las apuestas creadas por un usuario en particular
     @NonNull
     List<Bet> findByCreatorUuid(@NonNull UUID userUuid);
+
+    // Devuelve las apuestas en un estado concreto cuya fecha de cierre ya ha pasado
+    @NonNull
+    List<Bet> findByStateAndEndDateBefore(@NonNull String state, @NonNull Instant endDate);
 }

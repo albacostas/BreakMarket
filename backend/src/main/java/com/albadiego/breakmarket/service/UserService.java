@@ -1,5 +1,6 @@
 package com.albadiego.breakmarket.service;
 
+import com.albadiego.breakmarket.dto.PublicUserDto;
 import com.albadiego.breakmarket.dto.UserDto;
 import com.albadiego.breakmarket.exceptions.*;
 import com.albadiego.breakmarket.model.User;
@@ -8,6 +9,8 @@ import com.albadiego.breakmarket.security.Auth0Claims;
 import com.albadiego.breakmarket.utils.enums.UserRole;
 import com.albadiego.breakmarket.utils.patch.JsonPatchValidation;
 import com.albadiego.breakmarket.utils.specifications.UserSpecification;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,26 +32,22 @@ public class UserService {
     private final ObjectMapper mapper;
     private final PatchUtils patchUtils;
 
-    public List<UserDto> findAllUsers(String fullName, String username) {
+    public Page<PublicUserDto> findAllUsers(String fullName, String username, Pageable pageable) {
         // Crear el filtro de personas por nombre
         Specification<User> fullNameFilter = UserSpecification.userNameEquals(fullName);
         Specification<User> usernameFilter = UserSpecification.userUsernameEquals(username);
 
         Specification<User> specification = Specification.where(fullNameFilter).and(usernameFilter);
 
-        List<User> results = userRepository.findAll(specification);
-
-        // Devolver los resultados como DTO
-        return results
-                .stream()
-                .map(this::toDto)
-                .toList();
+        // Devolver los resultados como DTO público (sin email)
+        return userRepository.findAll(specification, pageable)
+                .map(this::toPublicDto);
     }
 
-    public UserDto findUserByUuid(UUID uuid) throws UserNotFoundException {
+    public PublicUserDto findUserByUuid(UUID uuid) throws UserNotFoundException {
         return userRepository
                 .findById(uuid)
-                .map(this::toDto)
+                .map(this::toPublicDto)
                 .orElseThrow( () -> new UserNotFoundException(uuid) );
     }
 
@@ -145,6 +144,16 @@ public class UserService {
                 user.getUsername(),
                 user.getFullName(),
                 user.getEmail(),
+                user.getCoins(),
+                user.getRole()
+        );
+    }
+
+    private PublicUserDto toPublicDto(User user) {
+        return new PublicUserDto(
+                user.getUuid(),
+                user.getUsername(),
+                user.getFullName(),
                 user.getCoins(),
                 user.getRole()
         );

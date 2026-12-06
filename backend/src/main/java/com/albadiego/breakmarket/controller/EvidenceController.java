@@ -13,6 +13,10 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -44,23 +48,49 @@ public class EvidenceController {
     @ApiResponses(value = {
             @ApiResponse(
                     responseCode = "200",
-                    description = "Lista de pruebas obtenida con éxito",
-                    content = @Content(mediaType = "application/json", array = @ArraySchema(
-                            schema = @Schema(implementation = EvidenceDto.class)
+                    description = "Página de pruebas obtenida con éxito",
+                    content = @Content(mediaType = "application/json", schema = @Schema(
+                            type = "object",
+                            description = "Objeto Page de Spring: los elementos van en `content`",
+                            example = """
+                                    {
+                                      "content": [
+                                        {
+                                          "uuid": "123e4567-e89b-12d3-a456-426614174000",
+                                          "betUuid": "123e4567-e89b-12d3-a456-426614174000",
+                                          "authorUuid": "123e4567-e89b-12d3-a456-426614174000",
+                                          "comment": "Me encontré con él en un bar con otra chica",
+                                          "submittedDate": "2026-11-11T10:00:00Z",
+                                          "state": "PENDING",
+                                          "reviewerUuid": null,
+                                          "reviewedDate": null
+                                        }
+                                      ],
+                                      "totalElements": 1,
+                                      "totalPages": 1,
+                                      "size": 20,
+                                      "number": 0,
+                                      "numberOfElements": 1,
+                                      "first": true,
+                                      "last": true,
+                                      "empty": false
+                                    }
+                                    """
                     ))
             )
     })
     @GetMapping
-    public ResponseEntity<List<EvidenceDto>> getAllEvidences(
+    public ResponseEntity<Page<EvidenceDto>> getAllEvidences(
             @Parameter(description = "Estado de la prueba", schema = @Schema(allowableValues = {"PENDING", "VALIDATED", "NOT_ACCEPTED"}), example = "PENDING", required = false)
             @RequestParam(required = false) String state,
             @Parameter(description = "UUID de la apuesta asociada a las pruebas", example = "123e4567-e89b-12d3-a456-426614174000", required = false)
             @RequestParam(required = false) UUID betID,
             @Parameter(description = "Fecha de envío de la prueba", example = "2026-11-11", required = false)
-            @RequestParam(required = false) LocalDate submittedDate
+            @RequestParam(required = false) LocalDate submittedDate,
+            @PageableDefault(size = 20, sort = "submittedDate", direction = Sort.Direction.DESC) Pageable pageable
     ) {
         return ResponseEntity.ok().headers(jsonHeaders())
-                .body(evidenceService.findAll(state, betID, submittedDate));
+                .body(evidenceService.findAll(state, betID, submittedDate, pageable));
     }
 
     @Operation(

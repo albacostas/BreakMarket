@@ -17,6 +17,8 @@ import com.albadiego.breakmarket.utils.enums.EvidenceState;
 import com.albadiego.breakmarket.utils.specifications.CoupleSpecification;
 import com.albadiego.breakmarket.utils.specifications.EvidenceSpecification;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,7 +39,7 @@ public class EvidenceService {
     private final BetRepository betRepository;
     private final UserRepository userRepository;
 
-    public List<EvidenceDto> findAll(String state, UUID betID, LocalDate submittedDate) {
+    public Page<EvidenceDto> findAll(String state, UUID betID, LocalDate submittedDate, Pageable pageable) {
         // Crear una Specification que combine los parámetros que no sean nulos de todos los posibles
         Specification<Evidence> stateFilter = EvidenceSpecification.evidenceStateEquals(state);
         Specification<Evidence> betIDFilter = EvidenceSpecification.evidenceBetUuidEquals(betID);
@@ -49,13 +51,9 @@ public class EvidenceService {
                 .and(betIDFilter)
                 .and(submittedDateFilter);
 
-        List<Evidence> results =  evidenceRepository.findAll(specification);
-
         // Devolver los resultados como DTO
-        return results
-                .stream()
-                .map(this::toDto)
-                .toList();
+        return evidenceRepository.findAll(specification, pageable)
+                .map(this::toDto);
     }
 
     public EvidenceDto findById(UUID uuid) {

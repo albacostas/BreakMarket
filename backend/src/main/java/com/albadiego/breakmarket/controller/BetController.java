@@ -18,6 +18,10 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -52,14 +56,39 @@ public class BetController {
     @ApiResponses(value = {
             @ApiResponse(
                     responseCode = "200",
-                    description = "Lista de apuestas obtenida con éxito",
-                    content = @Content(mediaType = "application/json", array = @ArraySchema(
-                            schema = @Schema(implementation = BetDto.class)
+                    description = "Página de apuestas obtenida con éxito",
+                    content = @Content(mediaType = "application/json", schema = @Schema(
+                            type = "object",
+                            description = "Objeto Page de Spring: los elementos van en `content`",
+                            example = """
+                                    {
+                                      "content": [
+                                        {
+                                          "uuid": "123e4567-e89b-12d3-a456-426614174000",
+                                          "creatorUuid": "123e4567-e89b-12d3-a456-426614174000",
+                                          "coupleUuid": "123e4567-e89b-12d3-a456-426614174000",
+                                          "type": "YES_NO",
+                                          "description": "¿Durarán juntos más de un año?",
+                                          "state": "ACTIVE",
+                                          "startDate": "2026-11-11T10:00:00Z",
+                                          "endDate": "2026-12-11T10:00:00Z"
+                                        }
+                                      ],
+                                      "totalElements": 1,
+                                      "totalPages": 1,
+                                      "size": 20,
+                                      "number": 0,
+                                      "numberOfElements": 1,
+                                      "first": true,
+                                      "last": true,
+                                      "empty": false
+                                    }
+                                    """
                     ))
             )
     })
     @GetMapping
-    public ResponseEntity<List<BetDto>> getBets(
+    public ResponseEntity<Page<BetDto>> getBets(
             @Parameter(description = "UUID de la pareja involucrada en la apuesta", example = "123e4567-e89b-12d3-a456-426614174000", required = false)
             @RequestParam(required = false) UUID coupleId,
             @Parameter(description = "UUID del usuario creador de la apuesta", example = "123e4567-e89b-12d3-a456-426614174000", required = false)
@@ -71,10 +100,11 @@ public class BetController {
             @Parameter(description = "Estado de la apuesta", schema = @Schema(allowableValues = {"ACTIVE", "CLOSED"}), example = "ACTIVE", required = false)
             @RequestParam(required = false) String state,
             @Parameter(description = "Fecha de creación de la apuesta", example = "2026-11-11", required = false)
-            @RequestParam(required = false) LocalDate startDate
+            @RequestParam(required = false) LocalDate startDate,
+            @PageableDefault(size = 20, sort = "startDate", direction = Sort.Direction.DESC) Pageable pageable
     ) {
         return ResponseEntity.ok().headers(jsonHeaders())
-                .body(betService.filterBets(coupleId, authorId, description, type, state, startDate));
+                .body(betService.filterBets(coupleId, authorId, description, type, state, startDate, pageable));
     }
 
     @Operation(
