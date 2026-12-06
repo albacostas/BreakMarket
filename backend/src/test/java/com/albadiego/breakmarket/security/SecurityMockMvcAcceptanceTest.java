@@ -169,6 +169,49 @@ class SecurityMockMvcAcceptanceTest {
     }
 
     @Test
+    void userGetsOwnOrders() throws Exception {
+        when(userService.currentUser(any())).thenReturn(new UserDto(
+                OWN_USER_UUID, "user", "User", "user@example.com", BigDecimal.TEN, UserRole.USER));
+        when(betOrderService.findByUser(OWN_USER_UUID)).thenReturn(List.of(new BetOrderDto(
+                ORDER_UUID, OWN_USER_UUID, BET_UUID, OPTION_UUID, Instant.now(),
+                BetOrderType.BUY_HIGHER, new BigDecimal("0.50"), 2,
+                BetOrderStatus.PENDING, null, null)));
+
+        mockMvc.perform(get("/api/users/{uuid}/orders", OWN_USER_UUID)
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_USER"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].orderUUID").value(ORDER_UUID.toString()))
+                .andExpect(jsonPath("$[0].status").value("PENDING"));
+
+        verify(betOrderService).findByUser(OWN_USER_UUID);
+    }
+
+    @Test
+    void userGetsForbiddenWhenReadingAnotherUsersOrders() throws Exception {
+        when(userService.currentUser(any())).thenReturn(new UserDto(
+                OWN_USER_UUID, "user", "User", "user@example.com", BigDecimal.TEN, UserRole.USER));
+
+        mockMvc.perform(get("/api/users/{uuid}/orders", OTHER_USER_UUID)
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_USER"))))
+                .andExpect(status().isForbidden());
+
+        verify(betOrderService, never()).findByUser(any());
+    }
+
+    @Test
+    void adminGetsAnotherUsersOrders() throws Exception {
+        when(userService.currentUser(any())).thenReturn(new UserDto(
+                REVIEWER_UUID, "admin", "Admin", "admin@example.com", BigDecimal.TEN, UserRole.ADMIN));
+        when(betOrderService.findByUser(OWN_USER_UUID)).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/users/{uuid}/orders", OWN_USER_UUID)
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
+                .andExpect(status().isOk());
+
+        verify(betOrderService).findByUser(OWN_USER_UUID);
+    }
+
+    @Test
     void userGetsPublicProfileWithoutEmail() throws Exception {
         when(userService.findUserByUuid(OWN_USER_UUID)).thenReturn(new PublicUserDto(
                 OWN_USER_UUID, "user", "User", BigDecimal.TEN, UserRole.USER));
@@ -222,7 +265,10 @@ class SecurityMockMvcAcceptanceTest {
                 ORDER_UUID, OWN_USER_UUID, BET_UUID, OPTION_UUID, Instant.now(),
                 BetOrderType.BUY_HIGHER, new BigDecimal("0.50"), 2,
                 BetOrderStatus.COMPLETED, UUID.randomUUID(), null);
-        when(betOrderService.create(eq(BET_UUID), any(CreateBetOrderDto.class))).thenReturn(created);
+        when(userService.currentUser(any())).thenReturn(new UserDto(
+                OWN_USER_UUID, "user", "User", "user@example.com", BigDecimal.TEN, UserRole.USER));
+        when(betOrderService.create(eq(BET_UUID), any(CreateBetOrderDto.class), eq(OWN_USER_UUID)))
+                .thenReturn(created);
 
         String body = """
                 {"userUUID":"%s","optionUUID":"%s","quantity":2,"order":"BUY_HIGHER","targetRate":0.5}
@@ -236,16 +282,80 @@ class SecurityMockMvcAcceptanceTest {
                 .andExpect(jsonPath("$.orderUUID").value(ORDER_UUID.toString()))
                 .andExpect(jsonPath("$.status").value("COMPLETED"));
 
-        verify(betOrderService).create(eq(BET_UUID), any(CreateBetOrderDto.class));
+        verify(betOrderService).create(eq(BET_UUID), any(CreateBetOrderDto.class), eq(OWN_USER_UUID));
     }
 
     @Test
     void userDeletesPendingOrder() throws Exception {
+        when(userService.currentUser(any())).thenReturn(new UserDto(
+                OWN_USER_UUID, "user", "User", "user@example.com", BigDecimal.TEN, UserRole.USER));
+        when(betOrderService.findById(BET_UUID, ORDER_UUID)).thenReturn(new BetOrderDto(
+                ORDER_UUID, OWN_USER_UUID, BET_UUID, OPTION_UUID, Instant.now(),
+                BetOrderType.BUY_HIGHER, new BigDecimal("0.50"), 2,
+                BetOrderStatus.PENDING, null, null));
+
         mockMvc.perform(delete("/api/bets/{betUuid}/orders/{orderUUID}", BET_UUID, ORDER_UUID)
                         .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_USER"))))
                 .andExpect(status().isNoContent());
 
         verify(betOrderService).delete(BET_UUID, ORDER_UUID);
+    }
+
+    @Test
+    void userCannotDeleteAnotherUsersOrder() throws Exception {
+        when(userService.currentUser(any())).thenReturn(new UserDto(
+                OWN_USER_UUID, "user", "User", "user@example.com", BigDecimal.TEN, UserRole.USER));
+        when(betOrderService.findById(BET_UUID, ORDER_UUID)).thenReturn(new BetOrderDto(
+                ORDER_UUID, OTHER_USER_UUID, BET_UUID, OPTION_UUID, Instant.now(),
+                BetOrderType.BUY_HIGHER, new BigDecimal("0.50"), 2,
+                BetOrderStatus.PENDING, null, null));
+
+        mockMvc.perform(delete("/api/bets/{betUuid}/orders/{orderUUID}", BET_UUID, ORDER_UUID)
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_USER"))))
+                .andExpect(status().isForbidden());
+
+        verify(betOrderService, never()).delete(any(), any());
+    }
+
+    @Test
+    void adminCanDeleteAnotherUsersOrder() throws Exception {
+        when(userService.currentUser(any())).thenReturn(new UserDto(
+                REVIEWER_UUID, "admin", "Admin", "admin@example.com", BigDecimal.TEN, UserRole.ADMIN));
+        when(betOrderService.findById(BET_UUID, ORDER_UUID)).thenReturn(new BetOrderDto(
+                ORDER_UUID, OTHER_USER_UUID, BET_UUID, OPTION_UUID, Instant.now(),
+                BetOrderType.BUY_HIGHER, new BigDecimal("0.50"), 2,
+                BetOrderStatus.PENDING, null, null));
+
+        mockMvc.perform(delete("/api/bets/{betUuid}/orders/{orderUUID}", BET_UUID, ORDER_UUID)
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
+                .andExpect(status().isNoContent());
+
+        verify(betOrderService).delete(BET_UUID, ORDER_UUID);
+    }
+
+    @Test
+    void userGetsForbiddenWhenResolvingMarket() throws Exception {
+        mockMvc.perform(post("/api/bets/{uuid}/resolve", BET_UUID)
+                        .param("winningOptionUuid", OPTION_UUID.toString())
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_USER"))))
+                .andExpect(status().isForbidden());
+
+        verify(betService, never()).resolveBet(any(), any());
+    }
+
+    @Test
+    void adminResolvesMarket() throws Exception {
+        when(betService.resolveBet(BET_UUID, OPTION_UUID)).thenReturn(new BetDto(
+                BET_UUID, OWN_USER_UUID, UUID.randomUUID(), BetType.YES_NO,
+                "¿Romperán?", BetState.CLOSED, Instant.now(), Instant.now()));
+
+        mockMvc.perform(post("/api/bets/{uuid}/resolve", BET_UUID)
+                        .param("winningOptionUuid", OPTION_UUID.toString())
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("CLOSED"));
+
+        verify(betService).resolveBet(BET_UUID, OPTION_UUID);
     }
 
     @TestConfiguration(proxyBeanMethods = false)
@@ -284,8 +394,9 @@ class SecurityMockMvcAcceptanceTest {
         }
 
         @Bean
-        UserController userController(UserService userService, BetTicketService betTicketService) {
-            return new UserController(userService, betTicketService);
+        UserController userController(UserService userService, BetTicketService betTicketService,
+                                      BetOrderService betOrderService) {
+            return new UserController(userService, betTicketService, betOrderService);
         }
     }
 }

@@ -44,6 +44,3 @@ node_modules
 
 # Artefactos de build del frontend
 frontend/dist/
-
-ESTRUCTURA-REPOSITORIO.md
-PLAN-CAMBIOS-API.md

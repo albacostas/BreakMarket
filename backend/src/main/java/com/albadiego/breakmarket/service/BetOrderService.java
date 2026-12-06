@@ -74,28 +74,31 @@ public class BetOrderService {
     }
 
     @Transactional
-    public BetOrderDto create(UUID betUUID, CreateBetOrderDto createBetOrderDto) throws BetOptionNotFoundException, BetClosedException {
+    public BetOrderDto create(UUID betUUID, CreateBetOrderDto createBetOrderDto, UUID userUUID) throws BetOptionNotFoundException, BetClosedException {
         // Comprobar que la apuesta existe
         Bet bet = requireBet(betUUID);
 
-        // Comprobar que el usuario existe
-        User user = requireUser(createBetOrderDto.userUUID());
+        // La identidad del usuario sale del JWT, nunca del cuerpo de la petición.
+        // Se bloquea para que dos pedidos concurrentes no gasten las mismas monedas.
+        User user = userRepository.findByIdForUpdate(userUUID)
+                .orElseThrow(() -> new UserNotFoundException(userUUID));
 
-        // Comprobar que la opción existe dentro de la apuesta
-        BetOption selectedOption = null;
-        for (BetOption option: bet.getBetOptions()) {
-            if(option.getUuid().equals(createBetOrderDto.optionUUID())) {
-                selectedOption = option;
-                break;
-            }
-        }
+        // Bloquear la opción y comprobar que pertenece a la apuesta
+        BetOption selectedOption = betOptionRepository.findByIdForUpdate(createBetOrderDto.optionUUID())
+                .orElseThrow(() -> new BetOptionNotFoundException(createBetOrderDto.optionUUID()));
 
-        if(selectedOption == null) {
+        if (selectedOption.getBet() == null
+                || !bet.getUuid().equals(selectedOption.getBet().getUuid())) {
             throw new BetOptionNotFoundException(createBetOrderDto.optionUUID());
         }
 
         // Comprobar que el estado de la Bet es OPEN
         if(!bet.getState().equals(BetState.ACTIVE)) {
+            throw new BetClosedException(bet.getUuid());
+        }
+
+        // Comprobar que la apuesta no ha pasado ya su fecha de cierre
+        if(bet.getEndDate() == null || bet.getEndDate().isBefore(Instant.now())) {
             throw new BetClosedException(bet.getUuid());
         }
 
@@ -136,26 +139,35 @@ public class BetOrderService {
         return toDto(savedOrder);
     }
 
+    @Transactional
     public BetTicket buyPosition(Bet bet, BetOption option, User user, BetOrder order) throws NotEnoughCoinsException {
+        // Bloquear apuesta, opción y usuario para que la ejecución sea atómica
+        Bet managedBet = betRepository.findByIdForUpdate(bet.getUuid())
+                .orElseThrow(() -> new BetNotFoundException(bet.getUuid()));
+        BetOption managedOption = betOptionRepository.findByIdForUpdate(option.getUuid())
+                .orElseThrow(() -> new BetOptionNotFoundException(option.getUuid()));
+        User managedUser = userRepository.findByIdForUpdate(user.getUuid())
+                .orElseThrow(() -> new UserNotFoundException(user.getUuid()));
+
         // Comprobar que el usuario tiene las monedas suficientes
-        BigDecimal totalAmount = option.getCurrentRate().multiply(BigDecimal.valueOf(order.getQuantity()));
-        if (user.getCoins().compareTo(totalAmount) < 0) {
+        BigDecimal totalAmount = managedOption.getCurrentRate().multiply(BigDecimal.valueOf(order.getQuantity()));
+        if (managedUser.getCoins().compareTo(totalAmount) < 0) {
             // Update the order status
             order.setStatus(BetOrderStatus.FAILED);
             order.setErrorMessage("El usuario no tiene monedas suficientes para ejecutar el pedido");
-            throw new NotEnoughCoinsException(user.getCoins(), totalAmount);
+            throw new NotEnoughCoinsException(managedUser.getCoins(), totalAmount);
         }
 
         // Actualizar el número de monedas del usuario
-        user.setCoins(user.getCoins().subtract(totalAmount));
-        userRepository.save(user);
+        managedUser.setCoins(managedUser.getCoins().subtract(totalAmount));
+        userRepository.save(managedUser);
 
         // Crear el ticket para el usuario
         BetTicket ticket = new BetTicket();
-        ticket.setUser(user);
-        ticket.setBet(bet);
-        ticket.setOption(option);
-        ticket.setRate(option.getCurrentRate().floatValue());
+        ticket.setUser(managedUser);
+        ticket.setBet(managedBet);
+        ticket.setOption(managedOption);
+        ticket.setRate(managedOption.getCurrentRate().floatValue());
         ticket.setQuantity(order.getQuantity());
         ticket.setState(TicketState.PENDING);
         ticket.setCreatedDate(Instant.now());
@@ -164,18 +176,18 @@ public class BetOrderService {
         BetTicket createdTicket = ticketRepository.save(ticket);
 
         // Actualizar el número de opciones asociadas a una opción
-        option.setTotalPool(option.getTotalPool() + order.getQuantity());
+        managedOption.setTotalPool(managedOption.getTotalPool() + order.getQuantity());
 
         // Obtener el número total de options
-        Integer totalOptions = bet.getBetOptions().stream().map(BetOption::getTotalPool).reduce(0, Integer::sum);
+        Integer totalOptions = managedBet.getBetOptions().stream().map(BetOption::getTotalPool).reduce(0, Integer::sum);
 
         // Actualizar los rates de todas las opciones
-        for (BetOption op: bet.getBetOptions()) {
+        for (BetOption op: managedBet.getBetOptions()) {
             op.setCurrentRate(BigDecimal.valueOf(op.getTotalPool().doubleValue()/totalOptions.doubleValue()));
         }
 
         // Guardar la apuesta modificada
-        Bet savedBet = betRepository.save(bet);
+        betRepository.save(managedBet);
 
         // Actualizar el estado del pedido
         order.setStatus(BetOrderStatus.COMPLETED);

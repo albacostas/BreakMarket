@@ -7,6 +7,7 @@ import com.albadiego.breakmarket.service.BetService;
 import com.albadiego.breakmarket.service.BetTicketService;
 import com.albadiego.breakmarket.service.EvidenceService;
 import com.albadiego.breakmarket.service.*;
+import com.albadiego.breakmarket.utils.enums.UserRole;
 import com.fasterxml.jackson.annotation.JsonView;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -184,6 +185,31 @@ public class BetController {
             @RequestBody List<Map<String, Object>> changes
     ) throws BetNotFoundException, UnsupportedPatchPathException, InvalidEnumStateException {
         return ResponseEntity.ok().headers(jsonHeaders()).body(betService.updateBet(uuid, changes));
+    }
+
+    @Operation(
+            summary = "Liquidar una apuesta",
+            description = "Declarar la opción ganadora: paga a los acertantes, marca perdedores como LOST y cierra el mercado"
+    )
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Apuesta liquidada con éxito",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = BetDto.class))
+            ),
+            @ApiResponse(responseCode = "403", description = "Solo un administrador puede liquidar apuestas"),
+            @ApiResponse(responseCode = "404", description = "La apuesta o la opción ganadora no existen"),
+            @ApiResponse(responseCode = "409", description = "La apuesta ya estaba liquidada")
+    })
+    @PostMapping("/{uuid}/resolve")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<BetDto> resolveBet(
+            @Parameter(description = "UUID de la apuesta", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
+            @PathVariable UUID uuid,
+            @Parameter(description = "UUID de la opción ganadora", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
+            @RequestParam UUID winningOptionUuid
+    ) throws BetNotFoundException, BetOptionNotFoundException {
+        return ResponseEntity.ok().headers(jsonHeaders()).body(betService.resolveBet(uuid, winningOptionUuid));
     }
 
     @Operation(
@@ -387,10 +413,13 @@ public class BetController {
     })
     @PostMapping("/{betUuid}/orders")
     public ResponseEntity<BetOrderDto> createBetOrder(
+            @AuthenticationPrincipal Jwt principal,
             @Parameter(description = "UUID de la apuesta", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
             @PathVariable UUID betUuid,
             @Valid @RequestBody CreateBetOrderDto createBetOrderDto) throws BetOptionNotFoundException, BetClosedException, InvalidBetTicketQuantityException, NotEnoughCoinsException {
-        BetOrderDto created = betOrderService.create(betUuid, createBetOrderDto);
+        // La identidad sale del JWT: el userUUID del body no se usa para decidir de quién es el pedido
+        UUID userUuid = userService.currentUser(principal).uuid();
+        BetOrderDto created = betOrderService.create(betUuid, createBetOrderDto, userUuid);
         return ResponseEntity.created(location(created.orderUUID()))
                 .headers(jsonHeaders())
                 .body(created);
@@ -408,10 +437,16 @@ public class BetController {
     })
     @DeleteMapping("/{betUuid}/orders/{orderUUID}")
     public ResponseEntity<Void> deleteBetOrder(
+            @AuthenticationPrincipal Jwt principal,
             @Parameter(description = "UUID de la apuesta", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
             @PathVariable UUID betUuid,
             @Parameter(description = "UUID del pedido", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
             @PathVariable UUID orderUUID ) throws BetOrderNotFoundException, BetOrderAlreadyExecutedException {
+        BetOrderDto order = betOrderService.findById(betUuid, orderUUID);
+        UserDto currentUser = userService.currentUser(principal);
+        if (!order.userUUID().equals(currentUser.uuid()) && currentUser.role() != UserRole.ADMIN) {
+            throw new org.springframework.security.access.AccessDeniedException("Solo puedes cancelar tus propios pedidos");
+        }
         betOrderService.delete(betUuid, orderUUID);
         return ResponseEntity.noContent()
                 .headers(jsonHeaders()).build();

@@ -261,6 +261,66 @@ export const ticketService = {
   },
 }
 
+export const orderService = {
+  listForBet: async (betId, authorID) => {
+    const { data } = await api.get(`/bets/${betId}/orders`, {
+      params: authorID ? { authorID } : undefined,
+    })
+    return data.map(normalizeOrder)
+  },
+  create: async (betId, payload) => {
+    const { data } = await api.post(`/bets/${betId}/orders`, {
+      userUUID: payload.userId,
+      optionUUID: payload.optionId,
+      quantity: payload.quantity,
+      order: payload.order,
+      targetRate: payload.targetRate,
+    })
+    return normalizeOrder(data)
+  },
+  cancel: async (betId, orderId) => {
+    await api.delete(`/bets/${betId}/orders/${orderId}`)
+  },
+  portfolio: async (userId) => {
+    if (!userId) return []
+    const [{ data: orders }, { data: betsPage }] = await Promise.all([
+      api.get(`/users/${userId}/orders`),
+      api.get('/bets'),
+    ])
+    const bets = unwrapPage(betsPage)
+    const betById = new Map(bets.map(bet => [bet.uuid, bet]))
+    const optionLabels = new Map()
+    await Promise.all([...new Set(orders.map(order => order.betUUID))].map(async (betUUID) => {
+      try {
+        const { data: options } = await api.get(`/bets/${betUUID}/options`)
+        optionLabels.set(betUUID, new Map(options.map(option => [option.uuid, option.description])))
+      } catch {
+        optionLabels.set(betUUID, new Map())
+      }
+    }))
+    return orders.map(order => ({
+      ...normalizeOrder(order),
+      market: betById.get(order.betUUID)?.description || 'Mercado',
+      option: optionLabels.get(order.betUUID)?.get(order.optionUUID) || order.optionUUID,
+    }))
+  },
+}
+
+const normalizeOrder = (order) => ({
+  id: order.orderUUID,
+  betId: order.betUUID,
+  optionId: order.optionUUID,
+  userId: order.userUUID,
+  type: order.orderType,
+  targetRate: Number(order.targetRate),
+  quantity: order.quantity,
+  status: order.status,
+  ticket: order.ticket || null,
+  error: order.errorMessage || '',
+  createdDate: order.createdDate,
+  time: formatClosingDate(order.createdDate),
+})
+
 export const betService = {
   place: async (payload) => {
     const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i

@@ -98,7 +98,11 @@ class BetOrderServiceAcceptanceTest {
         no.setBet(bet);
 
         when(betRepository.findById(BET_UUID)).thenReturn(Optional.of(bet));
+        when(betRepository.findByIdForUpdate(BET_UUID)).thenReturn(Optional.of(bet));
         when(userRepository.findById(USER_UUID)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdForUpdate(USER_UUID)).thenReturn(Optional.of(user));
+        when(betOptionRepository.findByIdForUpdate(YES_UUID)).thenReturn(Optional.of(yes));
+        when(betOptionRepository.findByIdForUpdate(NO_UUID)).thenReturn(Optional.of(no));
         when(betOrderRepository.save(any(BetOrder.class))).thenAnswer(invocation -> {
             BetOrder order = invocation.getArgument(0);
             if (order.getUuid() == null) {
@@ -121,7 +125,7 @@ class BetOrderServiceAcceptanceTest {
         CreateBetOrderDto dto = new CreateBetOrderDto(
                 USER_UUID, YES_UUID, 2, "BUY_HIGHER", new BigDecimal("0.50"));
 
-        BetOrderDto result = service.create(BET_UUID, dto);
+        BetOrderDto result = service.create(BET_UUID, dto, USER_UUID);
 
         assertThat(result.status()).isEqualTo(BetOrderStatus.COMPLETED);
         assertThat(result.ticket()).isEqualTo(TICKET_UUID);
@@ -136,7 +140,7 @@ class BetOrderServiceAcceptanceTest {
         CreateBetOrderDto dto = new CreateBetOrderDto(
                 USER_UUID, YES_UUID, 2, "BUY_HIGHER", new BigDecimal("0.90"));
 
-        BetOrderDto result = service.create(BET_UUID, dto);
+        BetOrderDto result = service.create(BET_UUID, dto, USER_UUID);
 
         assertThat(result.status()).isEqualTo(BetOrderStatus.PENDING);
         assertThat(result.ticket()).isNull();
@@ -149,7 +153,7 @@ class BetOrderServiceAcceptanceTest {
         CreateBetOrderDto dto = new CreateBetOrderDto(
                 USER_UUID, NO_UUID, 1, "BUY_LOWER", new BigDecimal("0.50"));
 
-        BetOrderDto result = service.create(BET_UUID, dto);
+        BetOrderDto result = service.create(BET_UUID, dto, USER_UUID);
 
         assertThat(result.status()).isEqualTo(BetOrderStatus.COMPLETED);
         assertThat(user.getCoins()).isEqualByComparingTo("99.60");
@@ -162,7 +166,7 @@ class BetOrderServiceAcceptanceTest {
         CreateBetOrderDto dto = new CreateBetOrderDto(
                 USER_UUID, YES_UUID, 1, "BUY_HIGHER", new BigDecimal("0.50"));
 
-        assertThatThrownBy(() -> service.create(BET_UUID, dto))
+        assertThatThrownBy(() -> service.create(BET_UUID, dto, USER_UUID))
                 .isInstanceOf(BetClosedException.class);
 
         verify(ticketRepository, never()).save(any());
@@ -174,7 +178,7 @@ class BetOrderServiceAcceptanceTest {
         CreateBetOrderDto dto = new CreateBetOrderDto(
                 USER_UUID, UUID.randomUUID(), 1, "BUY_HIGHER", new BigDecimal("0.50"));
 
-        assertThatThrownBy(() -> service.create(BET_UUID, dto))
+        assertThatThrownBy(() -> service.create(BET_UUID, dto, USER_UUID))
                 .isInstanceOf(BetOptionNotFoundException.class);
     }
 
@@ -185,7 +189,7 @@ class BetOrderServiceAcceptanceTest {
         CreateBetOrderDto dto = new CreateBetOrderDto(
                 USER_UUID, YES_UUID, 2, "BUY_HIGHER", new BigDecimal("0.50"));
 
-        assertThatThrownBy(() -> service.create(BET_UUID, dto))
+        assertThatThrownBy(() -> service.create(BET_UUID, dto, USER_UUID))
                 .isInstanceOf(NotEnoughCoinsException.class);
 
         verify(ticketRepository, never()).save(any());

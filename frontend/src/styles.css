@@ -263,6 +263,33 @@ img { display: block; max-width: 100%; }
 .evidence-form textarea:focus { border-color:rgba(246,226,127,.7); box-shadow:0 0 0 2px rgba(212,175,55,.12); }
 .evidence-form .next-button { justify-self:end; }
 .evidence-form .next-button:disabled, .evidence-review-actions button:disabled, .review-refresh:disabled { opacity:.55; cursor:wait; }
+.order-form { display:grid; grid-template-columns:1fr 1fr; gap:10px 12px; padding-bottom:16px; }
+.order-form > div { display:grid; gap:6px; }
+.order-form label { color:#EFE4C7; font-size:11px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; }
+.order-form select, .order-form input {
+  width:100%; min-height:44px; padding:10px 12px; border:1px solid rgba(212,175,55,.3); border-radius:10px;
+  outline:0; background:rgba(8,4,5,.55); color:var(--ivory); font-family:"Share Tech Mono", monospace;
+}
+.order-form select:focus, .order-form input:focus { border-color:rgba(246,226,127,.7); box-shadow:0 0 0 2px rgba(212,175,55,.12); }
+.order-form .next-button { grid-column:1/-1; justify-self:end; }
+.order-list { display:grid; gap:10px; margin-top:12px; }
+.order-item { display:flex; align-items:center; gap:12px; padding:14px; border:1px solid rgba(212,175,55,.2); border-radius:14px; background:rgba(8,4,5,.4); }
+.order-item-main { flex:1; min-width:0; }
+.order-item-main strong { color:var(--gold-light); font-size:13px; }
+.order-item-main p { margin:6px 0 0; color:#EFE4C7; font-size:12px; }
+.order-item-main time { color:var(--muted); font-size:10px; }
+.order-status { padding:5px 9px; border-radius:999px; font-size:10px; font-weight:800; white-space:nowrap; }
+.order-status-pending { color:#FFE7A3; background:rgba(212,175,55,.12); }
+.order-status-completed { color:#86efac; background:rgba(134,239,172,.1); }
+.order-status-failed { color:#FF9A9A; background:rgba(255,77,77,.1); }
+.order-cancel { display:inline-flex; align-items:center; gap:6px; min-height:38px; padding:0 12px; border:1px solid rgba(255,77,77,.28); border-radius:10px; background:rgba(255,77,77,.08); color:#FF9A9A; font-size:11px; font-weight:800; }
+.order-cancel:disabled { opacity:.55; cursor:wait; }
+.order-error { color:#FF9A9A; font-size:11px; }
+@media (max-width:640px) {
+  .order-form { grid-template-columns:1fr; }
+  .order-form .next-button { justify-self:stretch; }
+  .order-item { flex-wrap:wrap; }
+}
 .evidence-list { display:grid; gap:10px; }
 .evidence-item { padding:14px; border:1px solid rgba(212,175,55,.2); border-radius:14px; background:rgba(8,4,5,.4); }
 .evidence-item-heading, .evidence-review-meta, .evidence-review-footer { display:flex; align-items:center; justify-content:space-between; gap:12px; }
