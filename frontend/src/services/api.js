@@ -242,7 +242,7 @@ export const evidenceService = {
     return unwrapPage(data)
   },
   review: async (uuid, reviewerUuid, state) => (
-    await api.patch(`/evidence/${uuid}/review`, null, { params: { reviewerUuid, state } })
+    await api.patch(`/evidence/${uuid}`, null, { params: { state } })
   ).data,
 }
 
@@ -302,10 +302,6 @@ export const betService = {
     return tickets.filter((ticket) => status === 'resolved'
       ? ticket.status === 'RESOLVED'
       : ticket.status === 'ACTIVE')
-  },
-  resolveTicket: async (ticketUuid, state) => {
-    const { data } = await api.patch(`/bets/tickets/${ticketUuid}/resolve`, null, { params: { state } })
-    return data
   },
 }
 

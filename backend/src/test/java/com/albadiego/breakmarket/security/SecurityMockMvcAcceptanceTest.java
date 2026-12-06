@@ -4,11 +4,15 @@ import com.albadiego.breakmarket.controller.BetController;
 import com.albadiego.breakmarket.controller.EvidenceController;
 import com.albadiego.breakmarket.controller.UserController;
 import com.albadiego.breakmarket.dto.BetDto;
+import com.albadiego.breakmarket.dto.BetOrderDto;
 import com.albadiego.breakmarket.dto.BetTicketDto;
+import com.albadiego.breakmarket.dto.CreateBetOrderDto;
 import com.albadiego.breakmarket.dto.EvidenceDto;
 import com.albadiego.breakmarket.dto.PublicUserDto;
 import com.albadiego.breakmarket.dto.UserDto;
 import com.albadiego.breakmarket.service.*;
+import com.albadiego.breakmarket.utils.enums.BetOrderStatus;
+import com.albadiego.breakmarket.utils.enums.BetOrderType;
 import com.albadiego.breakmarket.utils.enums.BetState;
 import com.albadiego.breakmarket.utils.enums.BetType;
 import com.albadiego.breakmarket.utils.enums.EvidenceState;
@@ -23,6 +27,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.config.EnableSpringDataWebSupport;
+import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -43,6 +48,7 @@ import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
@@ -50,6 +56,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -69,12 +76,14 @@ class SecurityMockMvcAcceptanceTest {
     private static final UUID TICKET_UUID = UUID.randomUUID();
     private static final UUID EVIDENCE_UUID = UUID.randomUUID();
     private static final UUID REVIEWER_UUID = UUID.randomUUID();
+    private static final UUID ORDER_UUID = UUID.randomUUID();
     private static final UUID OWN_USER_UUID = UUID.randomUUID();
     private static final UUID OTHER_USER_UUID = UUID.randomUUID();
 
     @Autowired private WebApplicationContext context;
     @Autowired private BetService betService;
     @Autowired private BetTicketService betTicketService;
+    @Autowired private BetOrderService betOrderService;
     @Autowired private EvidenceService evidenceService;
     @Autowired private UserService userService;
 
@@ -82,7 +91,7 @@ class SecurityMockMvcAcceptanceTest {
 
     @BeforeEach
     void setUp() {
-        reset(betService, betTicketService, evidenceService, userService);
+        reset(betService, betTicketService, betOrderService, evidenceService, userService);
         mockMvc = MockMvcBuilders.webAppContextSetup(context)
                 .apply(springSecurity())
                 .build();
@@ -188,6 +197,55 @@ class SecurityMockMvcAcceptanceTest {
                 .andExpect(jsonPath("$.content").isArray())
                 .andExpect(jsonPath("$.content[0].uuid").value(BET_UUID.toString()))
                 .andExpect(jsonPath("$.totalElements").value(1));
+    }
+
+    @Test
+    void userGetsOrdersOfABet() throws Exception {
+        BetOrderDto order = new BetOrderDto(
+                ORDER_UUID, OWN_USER_UUID, BET_UUID, OPTION_UUID, Instant.now(),
+                BetOrderType.BUY_HIGHER, new BigDecimal("0.50"), 2,
+                BetOrderStatus.PENDING, null, null);
+        when(betOrderService.findByBet(eq(BET_UUID), isNull(), isNull())).thenReturn(List.of(order));
+
+        mockMvc.perform(get("/api/bets/{betUuid}/orders", BET_UUID)
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_USER"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].orderUUID").value(ORDER_UUID.toString()))
+                .andExpect(jsonPath("$[0].status").value("PENDING"));
+
+        verify(betOrderService).findByBet(BET_UUID, null, null);
+    }
+
+    @Test
+    void userCreatesOrder() throws Exception {
+        BetOrderDto created = new BetOrderDto(
+                ORDER_UUID, OWN_USER_UUID, BET_UUID, OPTION_UUID, Instant.now(),
+                BetOrderType.BUY_HIGHER, new BigDecimal("0.50"), 2,
+                BetOrderStatus.COMPLETED, UUID.randomUUID(), null);
+        when(betOrderService.create(eq(BET_UUID), any(CreateBetOrderDto.class))).thenReturn(created);
+
+        String body = """
+                {"userUUID":"%s","optionUUID":"%s","quantity":2,"order":"BUY_HIGHER","targetRate":0.5}
+                """.formatted(OWN_USER_UUID, OPTION_UUID);
+
+        mockMvc.perform(post("/api/bets/{betUuid}/orders", BET_UUID)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body)
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_USER"))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.orderUUID").value(ORDER_UUID.toString()))
+                .andExpect(jsonPath("$.status").value("COMPLETED"));
+
+        verify(betOrderService).create(eq(BET_UUID), any(CreateBetOrderDto.class));
+    }
+
+    @Test
+    void userDeletesPendingOrder() throws Exception {
+        mockMvc.perform(delete("/api/bets/{betUuid}/orders/{orderUUID}", BET_UUID, ORDER_UUID)
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_USER"))))
+                .andExpect(status().isNoContent());
+
+        verify(betOrderService).delete(BET_UUID, ORDER_UUID);
     }
 
     @TestConfiguration(proxyBeanMethods = false)

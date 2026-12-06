@@ -37,8 +37,15 @@ public class BetOrderService {
 
 
     public BetOrderDto findById(UUID betUUID, UUID orderUUID) throws BetOrderNotFoundException {
-        return betOrderRepository.findById(orderUUID).map(this::toDto)
+        BetOrder order = betOrderRepository.findById(orderUUID)
                 .orElseThrow(() -> new BetOrderNotFoundException(orderUUID));
+
+        // El pedido debe pertenecer a la apuesta indicada en la ruta
+        if (!order.getBet().getUuid().equals(betUUID)) {
+            throw new BetOrderNotFoundException(orderUUID);
+        }
+
+        return toDto(order);
     }
 
     public List<BetOrderDto> findByUser(UUID userUuid) {
@@ -51,10 +58,11 @@ public class BetOrderService {
         requireBet(betUuid);
 
         // Crear una Specification que combine los parámetros que no sean nulos de todos los posibles
+        Specification<BetOrder> betFilter = BetOrderSpecification.orderBetUuidEquals(betUuid);
         Specification<BetOrder> authorFilter = BetOrderSpecification.orderUserUuidEquals(authorID);
         Specification<BetOrder> optionFilter = BetOrderSpecification.orderOptionTypeEquals(option);
 
-        Specification<BetOrder> specification = Specification.where(authorFilter).and(optionFilter);
+        Specification<BetOrder> specification = Specification.where(betFilter).and(authorFilter).and(optionFilter);
 
         List<BetOrder> results = betOrderRepository.findAll(specification);
 
@@ -183,6 +191,11 @@ public class BetOrderService {
         // Comprobar que existe el pedido solicitado
         BetOrder order = betOrderRepository.findById(orderUUID)
                 .orElseThrow(() -> new BetOrderNotFoundException(orderUUID));
+
+        // El pedido debe pertenecer a la apuesta indicada en la ruta
+        if (!order.getBet().getUuid().equals(betUUID)) {
+            throw new BetOrderNotFoundException(orderUUID);
+        }
 
         // Comprobar que el pedido no ha sido ejecutado
         if(!order.getStatus().equals(BetOrderStatus.PENDING)) {
