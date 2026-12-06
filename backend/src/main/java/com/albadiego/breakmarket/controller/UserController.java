@@ -102,6 +102,7 @@ public class UserController {
         return ResponseEntity.ok(userService.findUserByUuid(uuid));
     }
 
+
     @Operation(
             summary = "Obtener los tickets de un usuario",
             description = "Listar todos los tickets comprados por un usuario. Solo el propio usuario o un administrador pueden consultarlos"
@@ -128,43 +129,4 @@ public class UserController {
         }
         return ResponseEntity.ok(betTicketService.findTicketsByUser(uuid));
     }
-
-    @Operation(
-            summary = "Modificar los datos de un usuario",
-            description = "Cambiar el nombre, contraseña o rol de un usuario identificado por su UUID"
-    )
-    @ApiResponses(value = {
-            @ApiResponse(
-                    responseCode = "200",
-                    description = "Usuario modificado con éxito",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = UserDto.class))
-            )
-    })
-    @PatchMapping("/{uuid}")
-    public ResponseEntity<UserDto> updateUser(
-            @AuthenticationPrincipal Jwt principal,
-            @Parameter(description = "UUID del usuario", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
-            @PathVariable UUID uuid,
-            @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Lista de instrucciones JSON Patch", required = true, content = @Content(
-                    mediaType = "application/json-patch+json",
-                    array = @ArraySchema(
-                            schema = @Schema(
-                                    type = "object",
-                                    example = """
-                                        {
-                                            "op": "replace",
-                                            "path": "/state",
-                                            "value": "CLOSED"
-                                        }
-                                        """
-                            )
-                    )))
-            @RequestBody List<Map<String, Object>> changes
-    ) throws UserNotFoundException, UnsupportedPatchPathException {
-        UserDto currentUser = userService.currentUser(principal);
-        if (!currentUser.uuid().equals(uuid) && currentUser.role() != UserRole.ADMIN) {
-            throw new AccessDeniedException("Solo puedes modificar tu propio usuario");
-        }
-        return ResponseEntity.ok(userService.updateUser(uuid, changes));
-    };
 }

@@ -8,11 +8,7 @@ import com.albadiego.breakmarket.dto.BetTicketDto;
 import com.albadiego.breakmarket.dto.EvidenceDto;
 import com.albadiego.breakmarket.dto.PublicUserDto;
 import com.albadiego.breakmarket.dto.UserDto;
-import com.albadiego.breakmarket.service.BetOptionService;
-import com.albadiego.breakmarket.service.BetService;
-import com.albadiego.breakmarket.service.BetTicketService;
-import com.albadiego.breakmarket.service.EvidenceService;
-import com.albadiego.breakmarket.service.UserService;
+import com.albadiego.breakmarket.service.*;
 import com.albadiego.breakmarket.utils.enums.BetState;
 import com.albadiego.breakmarket.utils.enums.BetType;
 import com.albadiego.breakmarket.utils.enums.EvidenceState;
@@ -267,12 +263,13 @@ class SecurityMockMvcAcceptanceTest {
         @Bean BetTicketService betTicketService() { return mock(BetTicketService.class); }
         @Bean EvidenceService evidenceService() { return mock(EvidenceService.class); }
         @Bean UserService userService() { return mock(UserService.class); }
+        @Bean BetOrderService betOrderService() { return mock(BetOrderService.class); }
 
         @Bean
         BetController betController(BetService betService, BetOptionService betOptionService,
                                     BetTicketService betTicketService, EvidenceService evidenceService,
-                                    UserService userService) {
-            return new BetController(betService, betOptionService, betTicketService, evidenceService, userService);
+                                    UserService userService, BetOrderService betOrderService) {
+            return new BetController(betService, betOptionService, betTicketService, evidenceService, userService, betOrderService);
         }
 
         @Bean

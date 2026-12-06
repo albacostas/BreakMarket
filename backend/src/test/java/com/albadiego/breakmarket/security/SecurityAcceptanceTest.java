@@ -4,11 +4,8 @@ import com.albadiego.breakmarket.controller.BetController;
 import com.albadiego.breakmarket.controller.EvidenceController;
 import com.albadiego.breakmarket.dto.EvidenceDto;
 import com.albadiego.breakmarket.dto.UserDto;
-import com.albadiego.breakmarket.service.BetOptionService;
-import com.albadiego.breakmarket.service.BetService;
-import com.albadiego.breakmarket.service.BetTicketService;
-import com.albadiego.breakmarket.service.EvidenceService;
-import com.albadiego.breakmarket.service.UserService;
+import com.albadiego.breakmarket.model.BetOrder;
+import com.albadiego.breakmarket.service.*;
 import com.albadiego.breakmarket.utils.enums.EvidenceState;
 import com.albadiego.breakmarket.utils.enums.UserRole;
 import org.junit.jupiter.api.AfterEach;
@@ -145,12 +142,13 @@ class SecurityAcceptanceTest {
         @Bean BetTicketService betTicketService() { return mock(BetTicketService.class); }
         @Bean EvidenceService evidenceService() { return mock(EvidenceService.class); }
         @Bean UserService userService() { return mock(UserService.class); }
+        @Bean BetOrderService betOrderService() { return mock(BetOrderService.class); }
 
         @Bean
         BetController betController(BetService betService, BetOptionService betOptionService,
                                     BetTicketService betTicketService, EvidenceService evidenceService,
-                                    UserService userService) {
-            return new BetController(betService, betOptionService, betTicketService, evidenceService, userService);
+                                    UserService userService, BetOrderService betOrderService) {
+            return new BetController(betService, betOptionService, betTicketService, evidenceService, userService, betOrderService);
         }
 
         @Bean
