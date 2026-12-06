@@ -22,6 +22,8 @@ import com.albadiego.breakmarket.utils.patch.JsonPatchOperation;
 import com.albadiego.breakmarket.utils.patch.JsonPatchValidation;
 import com.albadiego.breakmarket.utils.specifications.BetSpecification;
 import lombok.AllArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,6 +34,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.*;
@@ -52,44 +55,37 @@ public class BetService {
 
     public List<BetDto> findAllOpenBets() {
         return betRepository.findByState(BetState.ACTIVE.name()).stream()
-                .map(this::toDto)
+                .map(BetDto::from)
                 .toList();
     }
 
     public BetDto findById(UUID uuid) throws BetNotFoundException {
         return betRepository.findById(uuid)
-                .map(this::toDto)
+                .map(BetDto::from)
                 .orElseThrow(() -> new BetNotFoundException(uuid));
     }
 
     @Transactional
-    public BetDto createBet(CreateBetDto dto, UUID creatorUuid) throws UserNotFoundException, CoupleNotFoundException, BetTypeNotSupportedException, InvalidBetOptionDateException, BetOptionsNotSpecifiedException {
+    public BetDto createBet(CreateBetDto dto, UUID creatorUuid) throws UserNotFoundException, CoupleNotFoundException, BetOptionsNotSpecifiedException {
         User creator = userRepository.findById(creatorUuid)
                 .orElseThrow(() -> new UserNotFoundException(creatorUuid));
 
         Couple couple = coupleRepository.findById(dto.coupleUuid())
                 .orElseThrow(() -> new CoupleNotFoundException(dto.coupleUuid()));
 
-        // Comprobar que el tipo de apuesta especificado es válido
-        BetType betType = null;
-        try {
-            betType = Enum.valueOf(BetType.class, dto.type());
-        } catch (IllegalArgumentException e) {
-            // Si no es válido, lanzar una excepción
-            throw new BetTypeNotSupportedException(dto.type());
-        }
+        BetType type = dto.type();
 
         Bet bet = new Bet();
         bet.setCreator(creator);
         bet.setCouple(couple);
-        bet.setType(betType);
+        bet.setType(type);
         bet.setDescription(dto.description());
         bet.setState(BetState.ACTIVE);
         bet.setStartDate(Instant.now());
-        bet.setEndDate(dto.endDate());
+        bet.setEndDate(dto.endDate().atStartOfDay(ZoneId.of("Europe/Madrid")).toInstant());
 
         // Crear las opciones dependiendo del tipo de apuesta
-        if(betType.equals(BetType.DATE)) {
+        if(type.equals(BetType.DATE)) {
             // Comprobar si las opciones son válidas o no
             if(dto.options() == null || dto.options().isEmpty()) {
                 throw new BetOptionsNotSpecifiedException();
@@ -128,7 +124,7 @@ public class BetService {
 
             bet.setBetOptions(betOptionList);
         }
-        else if(betType.equals(BetType.PERSON)) {
+        else if(type.equals(BetType.PERSON)) {
             // Comprobar si las opciones son válidas o no
             if(dto.options() == null || dto.options().isEmpty()) {
                 throw new BetOptionsNotSpecifiedException();
@@ -151,7 +147,7 @@ public class BetService {
 
             bet.setBetOptions(betOptionList);
         }
-        else if(betType.equals(BetType.YES_NO)) {
+        else if(type.equals(BetType.YES_NO)) {
             // Crear la apuesta para SÍ
             BetOption betOptionYes = new BetOption();
             betOptionYes.setBet(bet);
@@ -168,13 +164,10 @@ public class BetService {
 
             bet.setBetOptions(List.of(betOptionYes, betOptionNo));
         }
-        else {
-            throw new BetTypeNotSupportedException(dto.type().toString());
-        }
 
         // Guardar la apuesta creada
         Bet saved = betRepository.save(bet);
-        return toDto(saved);
+        return BetDto.from(saved);
     }
 
     public List<BetOptionDto> findOptionsByBet(UUID betUuid) throws BetNotFoundException {
@@ -182,16 +175,23 @@ public class BetService {
         Bet bet = betRepository.findById(betUuid).orElseThrow(() -> new BetNotFoundException(betUuid));
 
         // Parsear las opciones de la apuesta
-        List<BetOptionDto> betOptions = bet.getBetOptions().stream().map(this::toDto).toList();
+        List<BetOptionDto> betOptions = bet.getBetOptions().stream().map(BetOptionDto::from).toList();
 
         // Devolver la lista de opciones
         return betOptions;
     }
 
     @Transactional
-    public BetDto updateBet(UUID uuid, List<Map<String, Object>> changes) throws BetNotFoundException, UnsupportedPatchPathException, InvalidEnumStateException {
+    public BetDto updateBet(UUID creatorUUID, UUID uuid, List<Map<String, Object>> changes) throws BetNotFoundException, UnsupportedPatchPathException, InvalidEnumStateException, BetClosedException, UserIsNotResourceCreator {
         // Buscar la apuesta dentro de la base de datos por UUID
         Bet bet = betRepository.findById(uuid).orElseThrow(() -> new BetNotFoundException(uuid));
+
+        // Comprobar que quien modifica la apuesta es su dueño
+        boolean isAuthor = betRepository.existsByUuidAndCreator_Uuid(uuid, creatorUUID);
+
+        if(!isAuthor) {
+            throw new UserIsNotResourceCreator(uuid, uuid);
+        }
 
         // Comprobar que no hay ninguna operación que no sea válida
         List<String> validPaths = List.of("/description", "/state");
@@ -209,7 +209,7 @@ public class BetService {
         }
 
         // Convertir la apuesta a DTO, ya que solo los campos del DTO se pueden modificar
-        BetDto betDto = toDto(bet);
+        BetDto betDto = BetDto.from(bet);
 
         // Aplicar todos los cambios pasados por JSON Patch
         JsonNode patched = patchUtils.applyPatch(mapper.convertValue(betDto, JsonNode.class), changes);
@@ -220,7 +220,7 @@ public class BetService {
         // Validar la transición de estado: solo se permite ACTIVE -> CLOSED (no reabrir)
         if (updatedDto.state() != null && updatedDto.state() != bet.getState()
                 && !(bet.getState() == BetState.ACTIVE && updatedDto.state() == BetState.CLOSED)) {
-            throw new IllegalStateException("Solo se permite pasar una apuesta de ACTIVE a CLOSED");
+            throw new BetClosedException(uuid);
         }
 
         // Aplicar los cambios del DTO al objeto cargado de la BD. Solo se puede modificar la descripción y el estado
@@ -230,7 +230,7 @@ public class BetService {
         }
 
         // Guardar la entidad cargada para no perder sus relaciones ni fechas
-        return toDto(betRepository.save(bet));
+        return BetDto.from(betRepository.save(bet));
     }
 
     @Transactional
@@ -289,60 +289,42 @@ public class BetService {
         bet.setState(BetState.CLOSED);
         Bet saved = betRepository.save(bet);
         betTicketRepository.saveAll(bet.getBetTickets());
-        return toDto(saved);
+        return BetDto.from(saved);
     }
 
-    public List<BetDto> filterBets(
+    public Page<BetDto> filterBets(
             UUID coupleId,
+            List<UUID> personId,
             UUID authorId,
             String description,
             String type,
             String state,
-            LocalDate startDate
+            LocalDate rangeStart,
+            LocalDate rangeEnd,
+            PageRequest page
     ) {
         // Crear una Specification que combine los parámetros que no sean nulos de todos los posibles
         Specification<Bet> coupleFilter = BetSpecification.betCoupleUuidEquals(coupleId);
+        Specification<Bet> personFilter = BetSpecification.betPersonUuidEquals(personId);
         Specification<Bet> descriptionFilter = BetSpecification.betDescriptionContains(description);
         Specification<Bet> creatorFilter = BetSpecification.betCreatorUuidEquals(authorId);
         Specification<Bet> typeFilter = BetSpecification.betTypeEquals(type);
         Specification<Bet> stateFilter = BetSpecification.betStateEquals(state);
-        Specification<Bet> startDateFilter = BetSpecification.betStartDateAfterOrEqual(startDate);
+        Specification<Bet> startDateFilter = BetSpecification.betRangeStart(rangeStart);
+        Specification<Bet> endDateFilter = BetSpecification.betRangeStart(rangeEnd);
 
         Specification<Bet> specification = Specification.where(coupleFilter)
                 .and(descriptionFilter)
                 .and(creatorFilter)
+                .and(personFilter)
                 .and(typeFilter)
                 .and(stateFilter)
-                .and(startDateFilter);
+                .and(startDateFilter)
+                .and(endDateFilter);
 
         // Buscar apuestas dentro de la base de datos dependiendo de los parámetros que se hayan especificado
-        List<Bet> results = betRepository.findAll(specification);
+        Page<Bet> results = betRepository.findAll(specification, page);
 
-        return results
-                .stream()
-                .map(this::toDto)
-                .toList();
-    }
-
-    private BetDto toDto(Bet bet) {
-        return new BetDto(
-                bet.getUuid(),
-                bet.getCreator().getUuid(),
-                bet.getCouple().getUuid(),
-                bet.getType(),
-                bet.getDescription(),
-                bet.getState(),
-                bet.getStartDate(),
-                bet.getEndDate()
-        );
-    }
-
-    private BetOptionDto toDto(BetOption betOption) {
-        return new BetOptionDto(
-                betOption.getUuid(),
-                betOption.getDescription(),
-                betOption.getCurrentRate(),
-                betOption.getTotalPool()
-        );
+        return results.map(BetDto::from);
     }
 }

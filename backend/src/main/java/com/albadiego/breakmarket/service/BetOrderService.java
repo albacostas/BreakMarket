@@ -15,6 +15,8 @@ import com.albadiego.breakmarket.utils.enums.TicketState;
 import com.albadiego.breakmarket.utils.specifications.BetOrderSpecification;
 import com.albadiego.breakmarket.utils.specifications.TicketSpecification;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,42 +38,60 @@ public class BetOrderService {
     private final BetOrderRepository betOrderRepository;
 
 
-    public BetOrderDto findById(UUID betUUID, UUID orderUUID) throws BetOrderNotFoundException {
-        return betOrderRepository.findById(orderUUID).map(this::toDto)
+    public BetOrderDto findById(UUID betUUID, UUID orderUUID) throws BetNotFoundException, BetOrderNotFoundException {
+        // Comprobar que existe la apuesta a la que pertenece el pedido
+        boolean existsBet = betRepository.existsById(betUUID);
+        if(!existsBet){
+            throw new BetNotFoundException(betUUID);
+        }
+
+        return betOrderRepository.findById(orderUUID).map(BetOrderDto::from)
                 .orElseThrow(() -> new BetOrderNotFoundException(orderUUID));
     }
 
     public List<BetOrderDto> findByUser(UUID userUuid) {
         requireUser(userUuid);
-        return betOrderRepository.findByUser_Uuid(userUuid).stream().map(this::toDto).toList();
+        return betOrderRepository.findByUser_Uuid(userUuid).stream().map(BetOrderDto::from).toList();
     }
 
-    public List<BetOrderDto> findByBet(UUID betUuid, UUID authorID, UUID option) {
+    public Page<BetOrderDto> findByBet(
+            UUID betUuid,
+            UUID option,
+            BetOrderType orderType,
+            BetOrderStatus orderStatus,
+            LocalDate dateStart,
+            LocalDate dateEnd,
+            PageRequest page
+    ) throws BetNotFoundException{
         // Obligar a que se especifique un bet UUID
         requireBet(betUuid);
 
         // Crear una Specification que combine los parámetros que no sean nulos de todos los posibles
-        Specification<BetOrder> authorFilter = BetOrderSpecification.orderUserUuidEquals(authorID);
-        Specification<BetOrder> optionFilter = BetOrderSpecification.orderOptionTypeEquals(option);
+        Specification<BetOrder> optionFilter = BetOrderSpecification.orderOptionEquals(option);
+        Specification<BetOrder> orderTypeFilter = BetOrderSpecification.orderTypeEquals(orderType);
+        Specification<BetOrder> orderStatusFilter = BetOrderSpecification.orderStatusEquals(orderStatus);
+        Specification<BetOrder> orderDateStartFilter = BetOrderSpecification.orderDateStarts(dateStart);
+        Specification<BetOrder> orderDateEndFilter = BetOrderSpecification.orderDateEnds(dateEnd);
 
-        Specification<BetOrder> specification = Specification.where(authorFilter).and(optionFilter);
+        Specification<BetOrder> specification = Specification.where(optionFilter)
+                .and(orderTypeFilter)
+                .and(orderStatusFilter)
+                .and(orderDateStartFilter)
+                .and(orderDateEndFilter);
 
-        List<BetOrder> results = betOrderRepository.findAll(specification);
+        Page<BetOrder> results = betOrderRepository.findAll(specification, page);
 
         // Devolver los resultados como DTO
-        return results
-                .stream()
-                .map(this::toDto)
-                .toList();
+        return results.map(BetOrderDto::from);
     }
 
     @Transactional
-    public BetOrderDto create(UUID betUUID, CreateBetOrderDto createBetOrderDto) throws BetOptionNotFoundException, BetClosedException {
+    public BetOrderDto create(UUID betUUID, UUID userUUID, CreateBetOrderDto createBetOrderDto) throws BetNotFoundException, UserNotFoundException, BetOptionNotFoundException, BetClosedException {
         // Comprobar que la apuesta existe
         Bet bet = requireBet(betUUID);
 
         // Comprobar que el usuario existe
-        User user = requireUser(createBetOrderDto.userUUID());
+        User user = requireUser(userUUID);
 
         // Comprobar que la opción existe dentro de la apuesta
         BetOption selectedOption = null;
@@ -98,12 +118,12 @@ public class BetOrderService {
         order.setOption(selectedOption);
         order.setTargetRate(createBetOrderDto.targetRate());
         order.setQuantity(createBetOrderDto.quantity());
-        order.setOrderType(BetOrderType.valueOf(createBetOrderDto.order()));
+        order.setOrderType(createBetOrderDto.order());
         order.setCreatedDate(Instant.now());
         order.setStatus(BetOrderStatus.PENDING);
 
         // Comprobar si se cumple la condición en el momento de su creación
-        BetOrderType orderType = BetOrderType.valueOf(createBetOrderDto.order());
+        BetOrderType orderType = createBetOrderDto.order();
         BigDecimal targetRate = createBetOrderDto.targetRate();
 
         if(orderType.equals(BetOrderType.BUY_HIGHER)) {
@@ -125,7 +145,7 @@ public class BetOrderService {
         BetOrder savedOrder = betOrderRepository.save(order);
 
         // Devolver el pedido realizado
-        return toDto(savedOrder);
+        return BetOrderDto.from(savedOrder);
     }
 
     public BetTicket buyPosition(Bet bet, BetOption option, User user, BetOrder order) throws NotEnoughCoinsException {
@@ -179,7 +199,11 @@ public class BetOrderService {
     }
 
     @Transactional
-    public void delete(UUID betUUID, UUID orderUUID) throws BetOrderNotFoundException, BetOrderAlreadyExecutedException {
+    public void delete(UUID betUUID, UUID orderUUID) throws BetNotFoundException, BetOrderNotFoundException, BetOrderAlreadyExecutedException {
+        // Comprobar que existe la apuesta indicada
+        Bet bet = betRepository.findById(betUUID)
+                .orElseThrow(() -> new BetNotFoundException(betUUID));
+
         // Comprobar que existe el pedido solicitado
         BetOrder order = betOrderRepository.findById(orderUUID)
                 .orElseThrow(() -> new BetOrderNotFoundException(orderUUID));
@@ -201,21 +225,5 @@ public class BetOrderService {
     private Bet requireBet(UUID uuid) {
         return betRepository.findById(uuid)
                 .orElseThrow(() -> new BetNotFoundException(uuid));
-    }
-
-    private BetOrderDto toDto(BetOrder order) {
-        return new BetOrderDto(
-                order.getUuid(),
-                order.getUser().getUuid(),
-                order.getBet().getUuid(),
-                order.getOption().getUuid(),
-                order.getCreatedDate(),
-                order.getOrderType(),
-                order.getTargetRate(),
-                order.getQuantity(),
-                order.getStatus(),
-                order.getBetTicket() == null ? null : order.getBetTicket().getUuid(),
-                order.getErrorMessage()
-        );
     }
 }

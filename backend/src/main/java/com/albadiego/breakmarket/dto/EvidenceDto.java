@@ -1,5 +1,6 @@
 package com.albadiego.breakmarket.dto;
 
+import com.albadiego.breakmarket.model.Evidence;
 import com.albadiego.breakmarket.utils.enums.EvidenceState;
 import com.fasterxml.jackson.annotation.JsonView;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -14,6 +15,9 @@ public record EvidenceDto (
         @JsonView(EvidenceSummaryView.class)
         @Schema(description = "Identificador único de la apuesta a la que se aporta la prueba", example = "123e4567-e89b-12d3-a456-426614174000", accessMode = Schema.AccessMode.READ_ONLY)
         UUID betUuid,
+        @JsonView(EvidenceSummaryView.class)
+        @Schema(description = "Opción a la que hace referencia la prueba", accessMode = Schema.AccessMode.READ_ONLY)
+        UUID betOption,
         @JsonView(EvidenceCompleteView.class)
         @Schema(description = "Identificador único del usuario que envia la prueba", example = "123e4567-e89b-12d3-a456-426614174000", accessMode = Schema.AccessMode.READ_ONLY)
         UUID authorUuid,
@@ -34,4 +38,19 @@ public record EvidenceDto (
 ) {
         public interface EvidenceSummaryView {}
         public interface EvidenceCompleteView extends EvidenceSummaryView {}
+
+        // Método para obtener el DTO a partir del objeto del modelo
+        public static EvidenceDto from(Evidence evidence) {
+                return new EvidenceDto(
+                        evidence.getUuid(),
+                        evidence.getBet().getUuid(),
+                        evidence.getOption().getUuid(),
+                        evidence.getAuthor().getUuid(),
+                        evidence.getComment(),
+                        evidence.getSubmittedDate(),
+                        evidence.getState(),
+                        evidence.getReviewer() == null ? null : evidence.getReviewer().getUuid(),
+                        evidence.getReviewedDate()
+                );
+        }
 }

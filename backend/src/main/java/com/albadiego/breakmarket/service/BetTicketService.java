@@ -18,6 +18,8 @@ import com.albadiego.breakmarket.utils.specifications.BetSpecification;
 import com.albadiego.breakmarket.utils.specifications.TicketSpecification;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,9 +42,13 @@ public class BetTicketService {
     private final BetTicketRepository ticketRepository;
     private final ApplicationEventPublisher eventPublisher;
 
-    public BetTicketDto findById(UUID uuid) {
-        return ticketRepository.findById(uuid).map(this::toDto)
-                .orElseThrow(() -> new BetTicketNotFoundException(uuid));
+    public BetTicketDto findById(UUID betUUID, UUID ticketUUID) throws BetNotFoundException, BetTicketNotFoundException {
+        // Comprobar que existe la apuesta especificada
+        betRepository.findById(betUUID)
+                .orElseThrow(() -> new BetNotFoundException(betUUID));
+
+        return ticketRepository.findById(ticketUUID).map(BetTicketDto::from)
+                .orElseThrow(() -> new BetTicketNotFoundException(ticketUUID));
     }
 
     public List<BetTicket> findByUser(UUID userUuid) {
@@ -50,32 +56,29 @@ public class BetTicketService {
         return ticketRepository.findByUserUuid(userUuid);
     }
 
-    public List<BetTicketDto> findByBet(UUID betUuid, LocalDate date, UUID authorID, UUID option) {
+    public Page<BetTicketDto> findByBet(UUID betUuid, UUID option, LocalDate dateStart, LocalDate dateEnd, PageRequest page) throws BetNotFoundException {
         // Obligar a que se especifique un bet UUID
         requireBet(betUuid);
 
         // Crear una Specification que combine los parámetros que no sean nulos de todos los posibles
         Specification<BetTicket> betFilter = TicketSpecification.ticketBetUuidEquals(betUuid);
-        Specification<BetTicket> authorFilter = TicketSpecification.ticketUserUuidEquals(authorID);
         Specification<BetTicket> optionFilter = TicketSpecification.ticketOptionTypeEquals(option);
-        Specification<BetTicket> dateFilter = TicketSpecification.ticketCreatedDateAfterOrEqual(date);
+        Specification<BetTicket> dateFilterStart = TicketSpecification.ticketDateRangeStarts(dateStart);
+        Specification<BetTicket> dateFilterEnd = TicketSpecification.ticketDateRangeEnds(dateEnd);
 
         Specification<BetTicket> specification = Specification.where(betFilter)
-                .and(authorFilter)
                 .and(optionFilter)
-                .and(dateFilter);
+                .and(dateFilterStart)
+                .and(dateFilterEnd);
 
-        List<BetTicket> results =  ticketRepository.findAll(specification);
+        Page<BetTicket> results = ticketRepository.findAll(specification, page);
 
         // Devolver los resultados como DTO
-        return results
-                .stream()
-                .map(this::toDto)
-                .toList();
+        return results.map(BetTicketDto::from);
     }
 
     @Transactional
-    public BetTicketDto create(UUID betUuid, CreateBetTicketDto createBetTicketDto, UUID userUuid) throws BetOptionNotFoundException, BetClosedException, InvalidBetTicketQuantityException, NotEnoughCoinsException {
+    public BetTicketDto create(UUID betUuid, CreateBetTicketDto createBetTicketDto, UUID userUuid) throws BetNotFoundException, BetOptionNotFoundException, BetClosedException, InvalidBetTicketQuantityException, NotEnoughCoinsException {
         // Comprobar que la apuesta existe
         Bet bet = requireBet(betUuid);
 
@@ -105,14 +108,9 @@ public class BetTicketService {
             throw new BetClosedException(bet.getUuid());
         }
 
-        // Comprobar que la cantidad especificada es
-        Integer quantity = createBetTicketDto.quantity();
-        if (quantity == null || quantity <= 0) {
-            throw new InvalidBetTicketQuantityException(quantity);
-        }
-
         // El coste del ticket son las monedas apostadas
-        BigDecimal totalAmount = BigDecimal.valueOf(quantity);
+        Integer quantity = createBetTicketDto.quantity();
+        BigDecimal totalAmount = BigDecimal.valueOf(quantity).multiply(selectedOption.getCurrentRate());
         if (user.getCoins().compareTo(totalAmount) < 0) {
             throw new NotEnoughCoinsException(user.getCoins(), totalAmount);
         }
@@ -162,7 +160,7 @@ public class BetTicketService {
         ));
 
         // Devolver el ticket creado
-        return toDto(createdTicket);
+        return BetTicketDto.from(createdTicket);
     }
 
     @Transactional
@@ -186,7 +184,7 @@ public class BetTicketService {
 
         // Idempotencia: un ticket ya resuelto no se vuelve a pagar
         if (ticket.getState() != TicketState.PENDING) {
-            return toDto(ticket);
+            return BetTicketDto.from(ticket);
         }
 
         if (targetState == TicketState.REDEEMED) {
@@ -200,7 +198,7 @@ public class BetTicketService {
 
         ticket.setState(targetState);
         ticket.setResolvedDate(Instant.now());
-        return toDto(ticketRepository.save(ticket));
+        return BetTicketDto.from(ticketRepository.save(ticket));
     }
 
     private User requireUser(UUID uuid) {
@@ -211,19 +209,5 @@ public class BetTicketService {
     private Bet requireBet(UUID uuid) {
         return betRepository.findById(uuid)
                 .orElseThrow(() -> new BetNotFoundException(uuid));
-    }
-
-    private BetTicketDto toDto(BetTicket ticket) {
-        return new BetTicketDto(
-                ticket.getUuid(),
-                ticket.getUser().getUuid(),
-                ticket.getBet().getUuid(),
-                ticket.getOption().getUuid(),
-                ticket.getRate(),
-                ticket.getQuantity(),
-                ticket.getState(),
-                ticket.getCreatedDate(),
-                ticket.getResolvedDate()
-        );
     }
 }

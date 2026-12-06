@@ -1,12 +1,11 @@
 package com.albadiego.breakmarket.service;
 
+import com.albadiego.breakmarket.dto.BetDto;
 import com.albadiego.breakmarket.dto.CreateEvidenceDto;
 import com.albadiego.breakmarket.dto.EvidenceDto;
 import com.albadiego.breakmarket.exceptions.*;
-import com.albadiego.breakmarket.model.Bet;
-import com.albadiego.breakmarket.model.Couple;
-import com.albadiego.breakmarket.model.Evidence;
-import com.albadiego.breakmarket.model.User;
+import com.albadiego.breakmarket.model.*;
+import com.albadiego.breakmarket.repository.BetOptionRepository;
 import com.albadiego.breakmarket.repository.BetRepository;
 import com.albadiego.breakmarket.repository.EvidenceRepository;
 import com.albadiego.breakmarket.repository.UserRepository;
@@ -14,6 +13,8 @@ import com.albadiego.breakmarket.utils.enums.EvidenceState;
 import com.albadiego.breakmarket.utils.specifications.CoupleSpecification;
 import com.albadiego.breakmarket.utils.specifications.EvidenceSpecification;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,32 +34,29 @@ public class EvidenceService {
     private final EvidenceRepository evidenceRepository;
     private final BetRepository betRepository;
     private final UserRepository userRepository;
+    private final BetOptionRepository betOptionRepository;
 
     public List<EvidenceDto> findAll(String state, UUID betID, LocalDate submittedDate) {
         // Crear una Specification que combine los parámetros que no sean nulos de todos los posibles
         Specification<Evidence> stateFilter = EvidenceSpecification.evidenceStateEquals(state);
         Specification<Evidence> betIDFilter = EvidenceSpecification.evidenceBetUuidEquals(betID);
 
-        Specification<Evidence> submittedDateFilter =
-                EvidenceSpecification.evidenceSubmittedDateAfterOrEqual(submittedDate);
-
         Specification<Evidence> specification = Specification.where(stateFilter)
-                .and(betIDFilter)
-                .and(submittedDateFilter);
+                .and(betIDFilter);
 
         List<Evidence> results =  evidenceRepository.findAll(specification);
 
         // Devolver los resultados como DTO
         return results
                 .stream()
-                .map(this::toDto)
+                .map(EvidenceDto::from)
                 .toList();
     }
 
     public EvidenceDto findById(UUID uuid) {
         return evidenceRepository
                 .findById(uuid)
-                .map(this::toDto)
+                .map(EvidenceDto::from)
                 .orElseThrow(() -> new EvidenceNotFoundException(uuid));
     }
 
@@ -67,61 +65,60 @@ public class EvidenceService {
         return evidenceRepository
                 .findByBetUuid(betUuid)
                 .stream()
-                .map(this::toDto)
+                .map(EvidenceDto::from)
                 .toList();
     }
 
-    public List<EvidenceDto> filterByBet(UUID betUuid, String state) throws InvalidEvidenceStateException {
+    public Page<EvidenceDto> filterByBet(
+            UUID betUuid,
+            String state,
+            UUID optionUuid,
+            LocalDate dateStart,
+            LocalDate dateEnd,
+            PageRequest page
+    ) throws BetNotFoundException {
         requireBet(betUuid);
 
-        if(state != null) {
-            try {
-                EvidenceState evidenceState = EvidenceState.valueOf(state);
-                return evidenceRepository
-                        .findByBetUuid(betUuid)
-                        .stream()
-                        .filter(e -> e.getState().equals(evidenceState))
-                        .map(this::toDto)
-                        .toList();
-            }
-            catch (IllegalArgumentException e) {
-                throw new InvalidEvidenceStateException(state, Stream.of(EvidenceState.values()).map(EvidenceState::name).toList());
-            }
-        }
-        else{
-            return evidenceRepository
-                    .findByBetUuid(betUuid)
-                    .stream()
-                    .map(this::toDto)
-                    .toList();
-        }
+        // Crear una Specification que combine los parámetros que no sean nulos de todos los posibles
+        Specification<Evidence> stateFilter = EvidenceSpecification.evidenceStateEquals(state);
+        Specification<Evidence> optionFilter = EvidenceSpecification.optionUuidEquals(optionUuid);
+        Specification<Evidence> dateStartFilter = EvidenceSpecification.dateRangeStarts(dateStart);
+        Specification<Evidence> dateEndFilter = EvidenceSpecification.dateRangeEnds(dateEnd);
+
+        Specification<Evidence> specification = Specification.where(stateFilter)
+                .and(stateFilter)
+                .and(optionFilter)
+                .and(dateStartFilter)
+                .and(dateEndFilter);
+
+        Page<Evidence> results = evidenceRepository.findAll(specification, page);
+
+        return results.map(EvidenceDto::from);
     }
 
     public List<EvidenceDto> findPending() {
         return evidenceRepository
                 .findByState("PENDING")
                 .stream()
-                .map(this::toDto)
+                .map(EvidenceDto::from)
                 .toList();
     }
 
     @Transactional
-    public EvidenceDto submit(UUID betUuid, CreateEvidenceDto createEvidenceDto, UUID authorUuid) {
+    public EvidenceDto submit(UUID betUuid, CreateEvidenceDto createEvidenceDto, UUID authorUuid) throws BetNotFoundException, BetOptionNotFoundException, BetClosedException {
         Bet bet = requireBet(betUuid);
         User author = requireUser(authorUuid);
-        String comment = createEvidenceDto.comment();
-
-        if (comment == null || comment.isBlank()) {
-            throw new IllegalArgumentException("Comment is required");
-        }
+        BetOption option = requireOption(createEvidenceDto.optionUUID());
 
         Evidence evidence = new Evidence();
         evidence.setBet(bet);
         evidence.setAuthor(author);
-        evidence.setComment(comment);
+        evidence.setComment(createEvidenceDto.comment());
         evidence.setSubmittedDate(Instant.now());
         evidence.setState(EvidenceState.PENDING);
-        return toDto(evidenceRepository.save(evidence));
+        evidence.setOption(option);
+
+        return EvidenceDto.from(evidenceRepository.save(evidence));
     }
 
     @Transactional
@@ -144,7 +141,7 @@ public class EvidenceService {
         evidence.setReviewer(reviewer);
         evidence.setReviewedDate(Instant.now());
         evidence.setState(EvidenceState.valueOf(normalizedState));
-        return toDto(evidenceRepository.save(evidence));
+        return EvidenceDto.from(evidenceRepository.save(evidence));
     }
 
     @Transactional
@@ -172,16 +169,8 @@ public class EvidenceService {
                 .orElseThrow(() -> new UserNotFoundException(uuid));
     }
 
-    private EvidenceDto toDto(Evidence evidence) {
-        return new EvidenceDto(
-                evidence.getUuid(),
-                evidence.getBet().getUuid(),
-                evidence.getAuthor().getUuid(),
-                evidence.getComment(),
-                evidence.getSubmittedDate(),
-                evidence.getState(),
-                evidence.getReviewer() == null ? null : evidence.getReviewer().getUuid(),
-                evidence.getReviewedDate()
-        );
+    private BetOption requireOption(UUID uuid) {
+        return betOptionRepository.findById(uuid)
+                .orElseThrow(() -> new BetOptionNotFoundException(uuid));
     }
 }

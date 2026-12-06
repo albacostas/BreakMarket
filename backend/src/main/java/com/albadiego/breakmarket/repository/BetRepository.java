@@ -23,4 +23,6 @@ public interface BetRepository extends JpaRepository<Bet, UUID>, JpaSpecificatio
     // Devuelve las apuestas creadas por un usuario en particular
     @NonNull
     List<Bet> findByCreatorUuid(@NonNull UUID userUuid);
+
+    boolean existsByUuidAndCreator_Uuid(UUID uuid, UUID creatorUuid);
 }

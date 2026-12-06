@@ -1,5 +1,6 @@
 package com.albadiego.breakmarket.dto;
 
+import com.albadiego.breakmarket.model.BetOrder;
 import com.albadiego.breakmarket.utils.enums.BetOrderStatus;
 import com.albadiego.breakmarket.utils.enums.BetOrderType;
 import com.fasterxml.jackson.annotation.JsonView;
@@ -48,4 +49,22 @@ public record BetOrderDto(
         public interface BetOrderSummaryView{}
         public interface BetOrderCompletedView extends BetOrderSummaryView{}
         public interface BetOrderFailedView extends BetOrderSummaryView{}
+        public interface BetOrderCompleteView extends BetOrderCompletedView, BetOrderFailedView{}
+
+        // Método auxiliar para convertir un objeto del modelo a DTO
+        public static BetOrderDto from(BetOrder order) {
+                return new BetOrderDto(
+                        order.getUuid(),
+                        order.getUser().getUuid(),
+                        order.getBet().getUuid(),
+                        order.getOption().getUuid(),
+                        order.getCreatedDate(),
+                        order.getOrderType(),
+                        order.getTargetRate(),
+                        order.getQuantity(),
+                        order.getStatus(),
+                        order.getBetTicket() == null ? null : order.getBetTicket().getUuid(),
+                        order.getErrorMessage()
+                );
+        }
 }

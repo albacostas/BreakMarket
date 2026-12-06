@@ -8,6 +8,7 @@ import com.albadiego.breakmarket.model.BetOption;
 import com.albadiego.breakmarket.repository.BetOptionRepository;
 import com.albadiego.breakmarket.repository.BetRepository;
 import com.albadiego.breakmarket.repository.BetTicketRepository;
+import com.albadiego.breakmarket.utils.enums.BetOptionStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,9 +36,16 @@ public class BetOptionService {
         return optionRepository.findByBetUuid(betUuid);
     }
 
-    public BetOptionDto findById(UUID uuid) throws BetOptionNotFoundException {
-        return optionRepository.findById(uuid).map(this::toDto)
-                .orElseThrow(() -> new BetOptionNotFoundException(uuid));
+    public BetOptionDto findById(UUID betUuid, UUID optionUuid) throws BetNotFoundException, BetOptionNotFoundException {
+        // Comprobar que existe la apuesta
+        boolean betExists = betRepository.existsById(betUuid);
+
+        if(!betExists){
+            throw new BetNotFoundException(betUuid);
+        }
+
+        return optionRepository.findById(optionUuid).map(BetOptionDto::from)
+                .orElseThrow(() -> new BetOptionNotFoundException(optionUuid));
     }
 
     @Transactional
@@ -58,7 +66,8 @@ public class BetOptionService {
         option.setDescription(description);
         option.setCurrentRate(currentRate);
         option.setTotalPool(1);
-        return toDto(optionRepository.save(option));
+        option.setStatus(BetOptionStatus.PENDING);
+        return BetOptionDto.from(optionRepository.save(option));
     }
 
     @Transactional
@@ -70,7 +79,7 @@ public class BetOptionService {
                 .orElseThrow(() -> new BetOptionNotFoundException(uuid));
 
         option.setCurrentRate(currentRate);
-        return toDto(optionRepository.save(option));
+        return BetOptionDto.from(optionRepository.save(option));
     }
 
     @Transactional
@@ -84,14 +93,5 @@ public class BetOptionService {
     private Bet requireBet(UUID uuid) {
         return betRepository.findById(uuid)
                 .orElseThrow(() -> new BetNotFoundException(uuid));
-    }
-
-    private BetOptionDto toDto(BetOption option) {
-        return new BetOptionDto(
-                option.getUuid(),
-                option.getDescription(),
-                option.getCurrentRate(),
-                option.getTotalPool()
-        );
     }
 }

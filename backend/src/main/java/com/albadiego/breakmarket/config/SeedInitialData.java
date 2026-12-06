@@ -110,6 +110,7 @@ public class SeedInitialData implements CommandLineRunner {
             yes.setDescription("Sí");
             yes.setCurrentRate(BigDecimal.valueOf(2.0));
             yes.setTotalPool(1);
+            yes.setStatus(BetOptionStatus.PENDING);
             betOptionRepository.save(yes);
 
             BetOption no = new BetOption();
@@ -117,6 +118,7 @@ public class SeedInitialData implements CommandLineRunner {
             no.setDescription("No");
             no.setCurrentRate(BigDecimal.valueOf(2.0));
             no.setTotalPool(1);
+            no.setStatus(BetOptionStatus.PENDING);
             betOptionRepository.save(no);
         }
 
@@ -148,12 +150,15 @@ public class SeedInitialData implements CommandLineRunner {
         }
 
         if (evidenceRepository.findByBetUuid(bet.getUuid()).isEmpty()) {
+            BetOption no = betOptionRepository.findByBetUuid(bet.getUuid()).getFirst();
+
             Evidence evidence = new Evidence();
             evidence.setBet(bet);
             evidence.setAuthor(admin);
             evidence.setComment("Prueba inicial para validar la apuesta.");
             evidence.setSubmittedDate(Instant.now());
             evidence.setState(EvidenceState.PENDING);
+            evidence.setOption(no);
             evidenceRepository.save(evidence);
         }
     }

@@ -32,9 +32,26 @@ public class EvidenceSpecification {
         };
     }
 
-    public static Specification<Evidence> evidenceSubmittedDateAfterOrEqual(LocalDate submittedDate) {
-        return (root, query, builder) -> submittedDate == null
+    public static Specification<Evidence> optionUuidEquals(UUID optionUuid) {
+        return (root, query, builder) -> {
+            if(optionUuid == null) {
+                return builder.conjunction();
+            }
+            else{
+                return builder.equal(root.get("option").get("uuid"), optionUuid);
+            }
+        };
+    }
+
+    public static Specification<Evidence> dateRangeStarts(LocalDate dateStart) {
+        return (root, query, builder) -> dateStart == null
                 ? builder.conjunction()
-                : builder.greaterThanOrEqualTo(root.get("submittedDate"), submittedDate.atStartOfDay(ZoneId.of("Europe/Madrid")));
+                : builder.greaterThanOrEqualTo(root.get("submittedDate"), dateStart.atStartOfDay(ZoneId.of("Europe/Madrid")));
+    }
+
+    public static Specification<Evidence> dateRangeEnds(LocalDate dateEnds) {
+        return (root, query, builder) -> dateEnds == null
+                ? builder.conjunction()
+                : builder.lessThanOrEqualTo(root.get("submittedDate"), dateEnds.atStartOfDay(ZoneId.of("Europe/Madrid")));
     }
 }

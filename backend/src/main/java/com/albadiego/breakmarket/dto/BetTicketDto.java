@@ -1,5 +1,6 @@
 package com.albadiego.breakmarket.dto;
 
+import com.albadiego.breakmarket.model.BetTicket;
 import com.albadiego.breakmarket.utils.enums.TicketState;
 import com.fasterxml.jackson.annotation.JsonView;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -39,4 +40,19 @@ public record BetTicketDto (
 ) {
         public interface BetTicketSummaryView {}
         public interface BetTicketCompleteView extends BetTicketSummaryView {}
+
+        // Método auxiliar para convertir objetos del modelo a DTO
+        public static BetTicketDto from(BetTicket ticket) {
+                return new BetTicketDto(
+                        ticket.getUuid(),
+                        ticket.getUser().getUuid(),
+                        ticket.getBet().getUuid(),
+                        ticket.getOption().getUuid(),
+                        ticket.getRate(),
+                        ticket.getQuantity(),
+                        ticket.getState(),
+                        ticket.getCreatedDate(),
+                        ticket.getResolvedDate()
+                );
+        }
 }
