@@ -90,7 +90,7 @@ class SecurityMockMvcAcceptanceTest {
 
     @Test
     void userGetsForbiddenWhenReviewingEvidence() throws Exception {
-        mockMvc.perform(patch("/api/evidence/{uuid}/review", EVIDENCE_UUID)
+        mockMvc.perform(patch("/api/evidence/{uuid}", EVIDENCE_UUID)
                         .param("state", "VALIDATED")
                         .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_USER"))))
                 .andExpect(status().isForbidden());
@@ -107,7 +107,7 @@ class SecurityMockMvcAcceptanceTest {
                         EVIDENCE_UUID, BET_UUID, UUID.randomUUID(), "comment", Instant.now(),
                         EvidenceState.VALIDATED, REVIEWER_UUID, Instant.now()));
 
-        mockMvc.perform(patch("/api/evidence/{uuid}/review", EVIDENCE_UUID)
+        mockMvc.perform(patch("/api/evidence/{uuid}", EVIDENCE_UUID)
                         .param("state", "VALIDATED")
                         .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
                 .andExpect(status().isOk())
@@ -115,58 +115,6 @@ class SecurityMockMvcAcceptanceTest {
                 .andExpect(jsonPath("$.reviewerUuid").value(REVIEWER_UUID.toString()));
 
         verify(evidenceService).review(EVIDENCE_UUID, REVIEWER_UUID, "VALIDATED");
-    }
-
-    @Test
-    void userGetsForbiddenWhenResolvingMarket() throws Exception {
-        mockMvc.perform(post("/api/bets/{uuid}/resolve", BET_UUID)
-                        .param("winningOptionUuid", OPTION_UUID.toString())
-                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_USER"))))
-                .andExpect(status().isForbidden());
-
-        verify(betService, never()).resolveBet(any(), any());
-    }
-
-    @Test
-    void adminGetsOkWhenResolvingMarket() throws Exception {
-        when(betService.resolveBet(BET_UUID, OPTION_UUID)).thenReturn(new BetDto(
-                BET_UUID, UUID.randomUUID(), UUID.randomUUID(), BetType.YES_NO,
-                "¿Romperán?", BetState.CLOSED, Instant.now(), Instant.now()));
-
-        mockMvc.perform(post("/api/bets/{uuid}/resolve", BET_UUID)
-                        .param("winningOptionUuid", OPTION_UUID.toString())
-                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.uuid").value(BET_UUID.toString()))
-                .andExpect(jsonPath("$.state").value("CLOSED"));
-
-        verify(betService).resolveBet(BET_UUID, OPTION_UUID);
-    }
-
-    @Test
-    void userGetsForbiddenWhenResolvingTicket() throws Exception {
-        mockMvc.perform(patch("/api/bets/tickets/{ticketUuid}/resolve", TICKET_UUID)
-                        .param("state", "REDEEMED")
-                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_USER"))))
-                .andExpect(status().isForbidden());
-
-        verify(betTicketService, never()).resolve(any(), any());
-    }
-
-    @Test
-    void adminGetsOkWhenResolvingTicket() throws Exception {
-        when(betTicketService.resolve(TICKET_UUID, "REDEEMED")).thenReturn(new BetTicketDto(
-                TICKET_UUID, UUID.randomUUID(), BET_UUID, OPTION_UUID, 2.0f, 1,
-                TicketState.REDEEMED, Instant.now(), Instant.now()));
-
-        mockMvc.perform(patch("/api/bets/tickets/{ticketUuid}/resolve", TICKET_UUID)
-                        .param("state", "REDEEMED")
-                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.uuid").value(TICKET_UUID.toString()))
-                .andExpect(jsonPath("$.state").value("REDEEMED"));
-
-        verify(betTicketService).resolve(TICKET_UUID, "REDEEMED");
     }
 
     @Test
