@@ -1,15 +1,14 @@
 package com.albadiego.breakmarket.service;
 
 import com.albadiego.breakmarket.dto.BetDto;
+import com.albadiego.breakmarket.dto.CoupleDto;
 import com.albadiego.breakmarket.dto.CreateEvidenceDto;
 import com.albadiego.breakmarket.dto.EvidenceDto;
 import com.albadiego.breakmarket.exceptions.*;
 import com.albadiego.breakmarket.model.*;
-import com.albadiego.breakmarket.repository.BetOptionRepository;
-import com.albadiego.breakmarket.repository.BetRepository;
-import com.albadiego.breakmarket.repository.EvidenceRepository;
-import com.albadiego.breakmarket.repository.UserRepository;
-import com.albadiego.breakmarket.utils.enums.EvidenceState;
+import com.albadiego.breakmarket.repository.*;
+import com.albadiego.breakmarket.utils.enums.*;
+import com.albadiego.breakmarket.utils.patch.JsonPatchValidation;
 import com.albadiego.breakmarket.utils.specifications.CoupleSpecification;
 import com.albadiego.breakmarket.utils.specifications.EvidenceSpecification;
 import lombok.RequiredArgsConstructor;
@@ -18,12 +17,13 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.Date;
-import java.util.List;
-import java.util.UUID;
+import java.util.*;
 import java.util.stream.Stream;
 
 @Service
@@ -35,22 +35,38 @@ public class EvidenceService {
     private final BetRepository betRepository;
     private final UserRepository userRepository;
     private final BetOptionRepository betOptionRepository;
+    private final BetTicketRepository betTicketRepository;
+    private final ObjectMapper mapper;
+    private final PatchUtils patchUtils;
 
-    public List<EvidenceDto> findAll(String state, UUID betID, LocalDate submittedDate) {
+    public Page<EvidenceDto> findAll(
+            String state,
+            UUID betID,
+            UUID authorID,
+            String description,
+            LocalDate startRange,
+            LocalDate endRange,
+            PageRequest page
+    ) {
         // Crear una Specification que combine los parámetros que no sean nulos de todos los posibles
         Specification<Evidence> stateFilter = EvidenceSpecification.evidenceStateEquals(state);
         Specification<Evidence> betIDFilter = EvidenceSpecification.evidenceBetUuidEquals(betID);
+        Specification<Evidence> authorIDFilter = EvidenceSpecification.evidenceAuthorUuidEquals(authorID);
+        Specification<Evidence> descriptionFilter = EvidenceSpecification.evidenceDescriptionContains(description);
+        Specification<Evidence> dateStartFilter = EvidenceSpecification.dateRangeStarts(startRange);
+        Specification<Evidence> dateEndFilter = EvidenceSpecification.dateRangeEnds(endRange);
 
         Specification<Evidence> specification = Specification.where(stateFilter)
-                .and(betIDFilter);
+                .and(betIDFilter)
+                .and(authorIDFilter)
+                .and(descriptionFilter)
+                .and(dateStartFilter)
+                .and(dateEndFilter);
 
-        List<Evidence> results =  evidenceRepository.findAll(specification);
+        Page<Evidence> results =  evidenceRepository.findAll(specification, page);
 
         // Devolver los resultados como DTO
-        return results
-                .stream()
-                .map(EvidenceDto::from)
-                .toList();
+        return results.map(EvidenceDto::from);
     }
 
     public EvidenceDto findById(UUID uuid) {
@@ -122,25 +138,94 @@ public class EvidenceService {
     }
 
     @Transactional
-    public EvidenceDto review(UUID uuid, UUID reviewerUuid, String state) {
+    public EvidenceDto review(UUID uuid, UUID reviewerUuid, List<Map<String, Object>> changes) throws UserNotFoundException, UnsupportedPatchPathException, InvalidEnumStateException {
+        // Comprobar que el usuario existe
         User reviewer = requireUser(reviewerUuid);
-        String normalizedState = state == null ? null : state.trim().toUpperCase(java.util.Locale.ROOT);
-        if (normalizedState == null || (!"VALIDATED".equals(normalizedState)
-                && !"NOT_ACCEPTED".equals(normalizedState))) {
-            throw new IllegalArgumentException("Review state must be VALIDATED or NOT_ACCEPTED");
+
+        // Comprobar que no haya ninguna operación que no sea válida
+        List<String> validPaths = List.of("/state");
+        List<String> invalidPaths = JsonPatchValidation.validatePaths(validPaths, changes);
+        List<List<String>> invalidStates = JsonPatchValidation.validateState(changes, EvidenceState.class, "/state");
+
+        // Si hay algún invalid path, lanzar una excepción
+        if(!invalidPaths.isEmpty()){
+            throw new UnsupportedPatchPathException(invalidPaths, validPaths);
+        }
+
+        // Si hay algún estado inválido, lanzar una excepción
+        if(!invalidStates.isEmpty()){
+            throw new InvalidEnumStateException(invalidStates, Stream.of(EvidenceState.values()).map(EvidenceState::name).toList());
         }
 
         // Comprobar si el UUID corresponde a una prueba existente
         Evidence evidence = evidenceRepository
                 .findById(uuid)
                 .orElseThrow(() -> new EvidenceNotFoundException(uuid));
+
+        // Comprobar que la prueba no ha sido revisada anteriormente
         if (evidence.getState() != EvidenceState.PENDING) {
-            throw new IllegalArgumentException("Only pending evidence can be reviewed");
+            throw new EvidenceAlreadyReviewedException(uuid);
         }
 
+        // Convertir la prueba a su DTO, ya que solo los campos del DTO se pueden modificar
+        EvidenceDto evidenceDto = EvidenceDto.from(evidence);
+
+        // Aplicar todos los cambios pasados por JSON Patch
+        JsonNode node = mapper.convertValue(evidenceDto, JsonNode.class);
+        JsonNode patched = patchUtils.applyPatch(node, changes);
+
+        // Convertir el JSON Node de vuelta a DTO
+        EvidenceDto updatedDto = mapper.convertValue(patched, EvidenceDto.class);
+
+        // Aplicar los cambios del DTO a la prueba de la BD. Solo puede cambiar el state y las fechas de revisión
+        evidence.setState(updatedDto.state());
+
+        Instant resolvedDate = Instant.now();
+
+        // Actualizar también los campos del revisor
         evidence.setReviewer(reviewer);
-        evidence.setReviewedDate(Instant.now());
-        evidence.setState(EvidenceState.valueOf(normalizedState));
+        evidence.setReviewedDate(resolvedDate);
+
+        if(evidence.getState().equals(EvidenceState.VALIDATED)){
+            // Cerrar la apuesta
+            Bet bet = betRepository.findById(evidenceDto.betUuid())
+                    .orElseThrow(() -> new BetNotFoundException(evidenceDto.betUuid()));
+            bet.setState(BetState.CLOSED);
+            bet.setEndDate(resolvedDate);
+
+            // Marcar como resuelta la opción propuesta, y como perdedoras las otras
+            List<BetOption> options = betOptionRepository.findByBetUuid(evidence.getBet().getUuid());
+
+            for (BetOption option : options) {
+                // Si es la opción ganadora, marcarla y pagar todos sus tickets
+                if(option.getUuid().equals(evidence.getOption().getUuid())){
+                    option.setStatus(BetOptionStatus.WINNER);
+
+                    // Buscar todos los tickets de este tipo
+                    List<BetTicket> winnerOptions = betTicketRepository.findByOption_Uuid(option.getUuid());
+
+                    // Pagar a todos los compradores de los tickets
+                    for(BetTicket winner : winnerOptions){
+                        winner.setState(TicketState.REDEEMED);
+                        winner.setResolvedDate(resolvedDate);
+
+                        User user = winner.getUser();
+                        float winningAmount = winner.getQuantity();
+                        user.setCoins(user.getCoins().add(BigDecimal.valueOf(winningAmount)));
+                    }
+                }
+                else {
+                    // Marcar todos los tickets como perdedores
+                    option.setStatus(BetOptionStatus.LOSER);
+                    List<BetTicket> loserOptions = betTicketRepository.findByOption_Uuid(option.getUuid());
+                    for(BetTicket loser : loserOptions){
+                        loser.setState(TicketState.LOST);
+                        loser.setResolvedDate(resolvedDate);
+                    }
+                }
+            }
+        }
+
         return EvidenceDto.from(evidenceRepository.save(evidence));
     }
 

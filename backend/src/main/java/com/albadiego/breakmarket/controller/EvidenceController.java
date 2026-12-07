@@ -9,6 +9,7 @@ import com.albadiego.breakmarket.exceptions.EvidenceAlreadyReviewedException;
 import com.albadiego.breakmarket.exceptions.EvidenceNotFoundException;
 import com.albadiego.breakmarket.service.EvidenceService;
 import com.albadiego.breakmarket.service.UserService;
+import com.fasterxml.jackson.annotation.JsonView;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
@@ -18,9 +19,18 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.hateoas.EntityModel;
+import org.springframework.hateoas.IanaLinkRelations;
+import org.springframework.hateoas.MediaTypes;
+import org.springframework.hateoas.PagedModel;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PostAuthorize;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -31,7 +41,11 @@ import java.time.LocalDate;
 import java.util.Date;
 import java.net.URI;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.linkTo;
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.methodOn;
 
 @RestController
 @RequestMapping("/api/evidence")
@@ -50,22 +64,74 @@ public class EvidenceController {
             @ApiResponse(
                     responseCode = "200",
                     description = "Lista de pruebas obtenida con éxito",
-                    content = @Content(mediaType = "application/json", array = @ArraySchema(
+                    content = @Content(mediaType = "application/hal+json", array = @ArraySchema(
                             schema = @Schema(implementation = EvidenceDto.class)
                     ))
             )
     })
-    @GetMapping
-    public ResponseEntity<List<EvidenceDto>> getAllEvidences(
+    @GetMapping(produces = MediaTypes.HAL_JSON_VALUE)
+    @PreAuthorize("hasRole('ADMIN')")
+    @JsonView(EvidenceDto.EvidenceSummaryView.class)
+    public ResponseEntity<PagedModel<EvidenceDto>> getAllEvidences(
             @Parameter(description = "Estado de la prueba", schema = @Schema(allowableValues = {"PENDING", "VALIDATED", "NOT_ACCEPTED"}), example = "PENDING", required = false)
             @RequestParam(required = false) String state,
             @Parameter(description = "UUID de la apuesta asociada a las pruebas", example = "123e4567-e89b-12d3-a456-426614174000", required = false)
             @RequestParam(required = false) UUID betID,
-            @Parameter(description = "Fecha de envío de la prueba", example = "2026-11-11", required = false)
-            @RequestParam(required = false) LocalDate submittedDate
+            @Parameter(description = "UUID del autor de la prueba", example = "123e4567-e89b-12d3-a456-426614174000", required = false)
+            @RequestParam(required = false) UUID authorID,
+            @Parameter(description = "Descripción de la prueba", example = "Los vi juntos", required = false)
+            @RequestParam(required = false) String description,
+            @Parameter(description = "Inicio del rango de búsqueda por fecha", example = "2026-11-11", required = false)
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startRange,
+            @Parameter(description = "Final del rango de búsqueda por fecha", example = "2026-11-11", required = false)
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endRange,
+
+            // Parámetros para paginación
+            @Parameter(description = "Número de página", example = "1", required = false)
+            @RequestParam(required = false, defaultValue = "0") int page,
+            @Parameter(description = "Tamaño de cada página", example = "10", required = false)
+            @RequestParam(required = false, defaultValue = "10") int size,
+            @Parameter(description = "Filtro de ordenación", example = "startDate", required = false)
+            @RequestParam(required = false, defaultValue = "") List<String> sort
     ) {
+        // Obtener los resultados de la consulta aplicando los filtros
+        Page<EvidenceDto> evidence = evidenceService.findAll(
+                state,
+                betID,
+                authorID,
+                description,
+                startRange,
+                endRange,
+                PageRequest.of(
+                        page,
+                        size,
+                        Sort.by(sort.stream().map(key -> key.startsWith("-") ? Sort.Order.desc(key.substring(1)) : Sort.Order.asc(key)).toList())
+                )
+        );
+
+        // Obtener el objeto PagedModel a partir de los resultados anteriores
+        PagedModel<EvidenceDto> response = PagedModel.of(
+                evidence.getContent(),
+                new PagedModel.PageMetadata(evidence.getSize(), evidence.getNumber(), evidence.getTotalElements(), evidence.getTotalPages())
+        );
+
+        // Añadir información de HATEOAS
+        if(evidence.hasNext()) {
+            response.add(linkTo(methodOn(EvidenceController.class).getAllEvidences(state, betID, authorID, description, startRange, endRange, page + 1, size, sort)).withRel(IanaLinkRelations.NEXT));
+        }
+        if(evidence.hasPrevious()) {
+            response.add(linkTo(methodOn(EvidenceController.class).getAllEvidences(state, betID, authorID, description, startRange, endRange, page - 1, size, sort)).withRel(IanaLinkRelations.PREVIOUS));
+
+        }
+        if(evidence.getTotalPages() > 0) {
+            response.add(linkTo(methodOn(EvidenceController.class).getAllEvidences(state, betID, authorID, description, startRange, endRange, 0, size, sort)).withRel(IanaLinkRelations.FIRST));
+            response.add(linkTo(methodOn(EvidenceController.class).getAllEvidences(state, betID, authorID, description, startRange, endRange, evidence.getTotalPages() - 1, size, sort)).withRel(IanaLinkRelations.LAST));
+        }
+
         return ResponseEntity.ok().headers(jsonHeaders())
-                .body(evidenceService.findAll(state, betID, submittedDate));
+                .body(response);
     }
 
     @Operation(
@@ -76,15 +142,25 @@ public class EvidenceController {
             @ApiResponse(
                     responseCode = "200",
                     description = "Prueba encontrada con éxito",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = EvidenceDto.class))
+                    content = @Content(mediaType = "application/hal+json", schema = @Schema(implementation = EvidenceDto.class))
             )
     })
-    @GetMapping("/{uuid}")
-    public ResponseEntity<EvidenceDto> getEvidence(
+    @GetMapping(path = "/{uuid}", produces = MediaTypes.HAL_JSON_VALUE)
+    @PreAuthorize("hasRole('ADMIN')")
+    @JsonView(EvidenceDto.EvidenceCompleteView.class)
+    public ResponseEntity<EntityModel<EvidenceDto>> getEvidence(
             @Parameter(description = "UUID de la prueba", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
             @PathVariable UUID uuid
-    ) {
-        return ResponseEntity.ok().headers(jsonHeaders()).body(evidenceService.findById(uuid));
+    ) throws EvidenceNotFoundException {
+        // Obtener los detalles de la prueba solicitada
+        EvidenceDto evidence = evidenceService.findById(uuid);
+
+        // Obtener el objeto EntityModel a partir de la prueba obtenida
+        EntityModel<EvidenceDto> response = EntityModel.of(evidence);
+
+        // Añadir información de HATEOAS
+
+        return ResponseEntity.ok().headers(jsonHeaders()).body(response);
     }
 
     @Operation(
@@ -95,18 +171,42 @@ public class EvidenceController {
             @ApiResponse(
                     responseCode = "202",
                     description = "Prueba actualizada con éxito",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = EvidenceDto.class))
+                    content = @Content(mediaType = "application/hal+json", schema = @Schema(implementation = EvidenceDto.class))
             )
     })
-    @PatchMapping("/{uuid}")
+    @PatchMapping(path = "/{uuid}", consumes = "application/json-patch+json", produces = MediaTypes.HAL_JSON_VALUE)
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<EvidenceDto> reviewEvidence(
+    @JsonView(EvidenceDto.EvidenceCompleteView.class)
+    public ResponseEntity<EntityModel<EvidenceDto>> reviewEvidence(
             @AuthenticationPrincipal Jwt principal,
+            @Parameter(description = "UUID de la prueba", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
             @PathVariable UUID uuid,
-            @RequestParam String state
+            @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Lista de instrucciones JSON Patch", required = true, content = @Content(
+                    mediaType = "application/json-patch+json",
+                    array = @ArraySchema(
+                            schema = @Schema(
+                                    type = "object",
+                                    example = """
+                                        {
+                                            "op": "replace",
+                                            "path": "/status",
+                                            "value": "RELATIONSHIP"
+                                        }
+                                        """
+                            )
+                    )))
+            @RequestBody List<Map<String, Object>> changes
     ) {
+        // Aplicar los cambios recibidos para esta prueba
         UUID reviewerUuid = userService.currentUser(principal).uuid();
-        return ResponseEntity.ok().headers(jsonHeaders()).body(evidenceService.review(uuid, reviewerUuid, state));
+        EvidenceDto evidence = evidenceService.review(uuid, reviewerUuid, changes);
+
+        // Obtener el objeto EntityModel a partir del objeto modificado
+        EntityModel<EvidenceDto> response = EntityModel.of(evidence);
+
+        // Añadir información de HATEOAS
+
+        return ResponseEntity.ok().headers(jsonHeaders()).body(response);
     }
 
     @Operation(
@@ -120,6 +220,7 @@ public class EvidenceController {
             )
     })
     @DeleteMapping("/{uuid}")
+    @PostAuthorize("@userAuthorization.authorizeEvidenceDelete(authentication.principal, #uuid)")
     public ResponseEntity<Void> deleteEvidence(
             @Parameter(description = "UUID de la prueba", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
             @PathVariable UUID uuid) throws EvidenceNotFoundException, EvidenceAlreadyReviewedException {

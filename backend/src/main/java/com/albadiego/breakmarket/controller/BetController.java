@@ -510,7 +510,7 @@ public class BetController {
                     content = @Content(mediaType = "application/hal+json", schema = @Schema(implementation = BetOptionDto.class))
             )
     })
-    @GetMapping("/{betUuid}/tickets/{ticketUuid}")
+    @GetMapping(path = "/{betUuid}/tickets/{ticketUuid}", produces = MediaTypes.HAL_JSON_VALUE)
     @PostAuthorize("@userAuthorization.authorize(authentication.principal, returnObject.body.content.userUuid)")
     @JsonView(BetTicketDto.BetTicketCompleteView.class)
     public ResponseEntity<EntityModel<BetTicketDto>> getBetTicket(
@@ -649,7 +649,7 @@ public class BetController {
             )
     })
     @GetMapping(path = "/{betUuid}/orders/{orderUUID}", produces = MediaTypes.HAL_JSON_VALUE)
-    @PostAuthorize("returnObject.getBody().getContent().userUUID == authentication.principal.uuid")
+    @PostAuthorize("@userAuthorization.authorize(authentication.principal, returnObject.body.content.userUUID)")
     @JsonView(BetOrderDto.BetOrderCompleteView.class)
     public ResponseEntity<EntityModel<BetOrderDto>> getBetOrders(
             @Parameter(description = "UUID de la apuesta", example = "123e4567-e89b-12d3-a456-426614174000", required = true)

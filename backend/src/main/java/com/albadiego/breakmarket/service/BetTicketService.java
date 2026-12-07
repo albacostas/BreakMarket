@@ -133,20 +133,23 @@ public class BetTicketService {
         BetTicket createdTicket = ticketRepository.save(ticket);
 
         // Actualizar el pool de la opción elegida
-        selectedOption.setTotalPool(selectedOption.getTotalPool() + quantity);
+        selectedOption.setTotalPool(selectedOption.getTotalPool().add(totalAmount));
 
         // Obtener el pool total del mercado
-        int totalPool = bet.getBetOptions().stream()
-                .mapToInt(BetOption::getTotalPool)
-                .sum();
+        BigDecimal totalPool = bet.getBetOptions().stream()
+                .map(BetOption::getTotalPool)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        // Recalcular las cuotas decimales: rate = totalPool / pool de la opción (siempre >= 1)
+        // Recalcular las cuotas decimales: rate = pool / totalPool de la opción (siempre >= 0)
         for (BetOption option: bet.getBetOptions()) {
-            BigDecimal rate = option.getTotalPool() <= 0
-                    ? BigDecimal.valueOf(totalPool)
-                    : BigDecimal.valueOf(totalPool)
-                            .divide(BigDecimal.valueOf(option.getTotalPool()), 4, RoundingMode.HALF_UP);
-            option.setCurrentRate(rate.max(BigDecimal.ONE));
+            if(totalPool.compareTo(BigDecimal.ZERO) == 0) {
+                option.setCurrentRate(BigDecimal.ZERO);
+            }
+            else{
+                BigDecimal rate = option.getTotalPool()
+                        .divide(totalPool, 4, RoundingMode.HALF_UP);
+                option.setCurrentRate(rate.max(BigDecimal.ZERO));
+            }
         }
 
         // Guardar la apuesta modificada

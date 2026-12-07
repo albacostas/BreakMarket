@@ -112,8 +112,8 @@ public class BetService {
                 BetOption betOption = new BetOption();
                 betOption.setBet(bet);
                 betOption.setDescription(date.format(DateTimeFormatter.ofPattern("yyyy-MM-dd")));
-                betOption.setCurrentRate(BigDecimal.valueOf(numberOfOptions));
-                betOption.setTotalPool(1);
+                betOption.setCurrentRate(BigDecimal.valueOf(1.0/numberOfOptions));
+                betOption.setTotalPool(BigDecimal.ONE);
                 betOption.setStatus(BetOptionStatus.PENDING);
 
                 // Añadir la opción a la lista
@@ -136,8 +136,8 @@ public class BetService {
                 BetOption betOption = new BetOption();
                 betOption.setBet(bet);
                 betOption.setDescription(person);
-                betOption.setCurrentRate(BigDecimal.valueOf(numberOfOptions));
-                betOption.setTotalPool(1);
+                betOption.setCurrentRate(BigDecimal.valueOf(1.0/numberOfOptions));
+                betOption.setTotalPool(BigDecimal.ONE);
                 betOption.setStatus(BetOptionStatus.PENDING);
 
                 // Añadir la opción a la lista
@@ -151,16 +151,16 @@ public class BetService {
             BetOption betOptionYes = new BetOption();
             betOptionYes.setBet(bet);
             betOptionYes.setDescription("Sí");
-            betOptionYes.setCurrentRate(BigDecimal.valueOf(2));
-            betOptionYes.setTotalPool(1);
+            betOptionYes.setCurrentRate(BigDecimal.valueOf(0.5));
+            betOptionYes.setTotalPool(BigDecimal.ONE);
             betOptionYes.setStatus(BetOptionStatus.PENDING);
 
             // Crear la opción para NO
             BetOption betOptionNo = new BetOption();
             betOptionNo.setBet(bet);
             betOptionNo.setDescription("No");
-            betOptionNo.setCurrentRate(BigDecimal.valueOf(2));
-            betOptionNo.setTotalPool(1);
+            betOptionNo.setCurrentRate(BigDecimal.valueOf(0.5));
+            betOptionNo.setTotalPool(BigDecimal.ONE);
             betOptionNo.setStatus(BetOptionStatus.PENDING);
 
             bet.setBetOptions(List.of(betOptionYes, betOptionNo));
@@ -232,65 +232,6 @@ public class BetService {
 
         // Guardar la entidad cargada para no perder sus relaciones ni fechas
         return BetDto.from(betRepository.save(bet));
-    }
-
-    @Transactional
-    public BetDto resolveBet(UUID betUuid, UUID winningOptionUuid) throws BetNotFoundException, BetOptionNotFoundException {
-        Bet bet = betRepository.findById(betUuid)
-                .orElseThrow(() -> new BetNotFoundException(betUuid));
-
-        // Idempotencia: un mercado ya cerrado no se puede volver a liquidar
-        if (bet.getState() == BetState.CLOSED) {
-            throw new IllegalStateException("La apuesta " + betUuid + " ya está cerrada");
-        }
-
-        // La opción ganadora debe pertenecer a esta apuesta
-        BetOption winner = bet.getBetOptions().stream()
-                .filter(option -> option.getUuid().equals(winningOptionUuid))
-                .findFirst()
-                .orElseThrow(() -> new BetOptionNotFoundException(winningOptionUuid));
-
-        int total = bet.getBetOptions().stream()
-                .mapToInt(BetOption::getTotalPool)
-                .sum();
-        int winningPool = winner.getTotalPool();
-        BigDecimal finalRate = winningPool <= 0
-                ? BigDecimal.ONE
-                : BigDecimal.valueOf(total).divide(BigDecimal.valueOf(winningPool), 4, RoundingMode.HALF_UP);
-
-        Instant resolvedAt = Instant.now();
-        for (BetTicket ticket : bet.getBetTickets()) {
-            if (ticket.getState() != TicketState.PENDING) {
-                continue;
-            }
-
-            BigDecimal payout;
-            if (winningPool <= 0) {
-                // Nadie apostó por el ganador: se reembolsa a todos
-                payout = BigDecimal.valueOf(ticket.getQuantity());
-                ticket.setState(TicketState.REDEEMED);
-            } else if (ticket.getOption().getUuid().equals(winningOptionUuid)) {
-                payout = BigDecimal.valueOf(ticket.getQuantity())
-                        .multiply(finalRate)
-                        .setScale(2, RoundingMode.HALF_UP);
-                ticket.setRate(finalRate.floatValue());
-                ticket.setState(TicketState.REDEEMED);
-            } else {
-                ticket.setState(TicketState.LOST);
-                ticket.setResolvedDate(resolvedAt);
-                continue;
-            }
-
-            User user = ticket.getUser();
-            user.setCoins(user.getCoins().add(payout));
-            userRepository.save(user);
-            ticket.setResolvedDate(resolvedAt);
-        }
-
-        bet.setState(BetState.CLOSED);
-        Bet saved = betRepository.save(bet);
-        betTicketRepository.saveAll(bet.getBetTickets());
-        return BetDto.from(saved);
     }
 
     public Page<BetDto> filterBets(

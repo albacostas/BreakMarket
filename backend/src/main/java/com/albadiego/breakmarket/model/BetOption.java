@@ -33,7 +33,7 @@ public class BetOption {
     private BigDecimal currentRate;
 
     @Column(nullable = false)
-    private Integer totalPool;
+    private BigDecimal totalPool;
 
     @Column(nullable = false)
     @Enumerated(EnumType.STRING)

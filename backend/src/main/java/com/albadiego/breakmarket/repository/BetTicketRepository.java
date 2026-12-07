@@ -13,4 +13,6 @@ public interface BetTicketRepository extends JpaRepository<BetTicket, UUID>, Jpa
     List<BetTicket> findByUserUuid(UUID userUuid);
 
     List<BetTicket> findByBetUuid(UUID betUuid);
+
+    List<BetTicket> findByOption_Uuid(UUID optionUuid);
 }

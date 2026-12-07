@@ -19,8 +19,8 @@ public record BetOptionDto (
         @Schema(description = "Tasa actual para la opción de la apuesta", example = "0.603")
         BigDecimal currentRate,
         @JsonView(BetOptionCompleteView.class)
-        @Schema(description = "Número total de tickets de esta opción comprados", example = "37")
-        Integer totalPool,
+        @Schema(description = "Cantidad de dinero invertida en tickets de esta opción", example = "37.87")
+        BigDecimal totalPool,
 
         @JsonView(BetOptionSummaryView.class)
         @Schema(description = "Estado de la opción dentro de la apuesta", example = "PENDING")

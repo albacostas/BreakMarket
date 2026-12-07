@@ -110,16 +110,16 @@ public class SeedInitialData implements CommandLineRunner {
             BetOption yes = new BetOption();
             yes.setBet(bet);
             yes.setDescription("Sí");
-            yes.setCurrentRate(BigDecimal.valueOf(2.0));
-            yes.setTotalPool(1);
+            yes.setCurrentRate(BigDecimal.valueOf(0.5));
+            yes.setTotalPool(BigDecimal.ONE);
             yes.setStatus(BetOptionStatus.PENDING);
             betOptionRepository.save(yes);
 
             BetOption no = new BetOption();
             no.setBet(bet);
             no.setDescription("No");
-            no.setCurrentRate(BigDecimal.valueOf(2.0));
-            no.setTotalPool(1);
+            no.setCurrentRate(BigDecimal.valueOf(0.5));
+            no.setTotalPool(BigDecimal.ONE);
             no.setStatus(BetOptionStatus.PENDING);
             betOptionRepository.save(no);
         }

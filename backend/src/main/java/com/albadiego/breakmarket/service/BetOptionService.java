@@ -49,28 +49,6 @@ public class BetOptionService {
     }
 
     @Transactional
-    public BetOptionDto create(UUID betUuid, String description, BigDecimal currentRate) {
-        Bet bet = requireBet(betUuid);
-        if (description == null || description.isBlank() || currentRate == null
-                || currentRate.signum() <= 0) {
-            throw new IllegalArgumentException("Description and a positive rate are required");
-        }
-
-        // Añadir opciones a un mercado con tickets rompería el reparto de pools
-        if (!ticketRepository.findByBetUuid(betUuid).isEmpty()) {
-            throw new IllegalStateException("No se pueden añadir opciones a una apuesta que ya tiene tickets");
-        }
-
-        BetOption option = new BetOption();
-        option.setBet(bet);
-        option.setDescription(description);
-        option.setCurrentRate(currentRate);
-        option.setTotalPool(1);
-        option.setStatus(BetOptionStatus.PENDING);
-        return BetOptionDto.from(optionRepository.save(option));
-    }
-
-    @Transactional
     public BetOptionDto updateRate(UUID uuid, BigDecimal currentRate) throws BetOptionNotFoundException {
         if (currentRate == null || currentRate.signum() <= 0) {
             throw new IllegalArgumentException("Rate must be positive");

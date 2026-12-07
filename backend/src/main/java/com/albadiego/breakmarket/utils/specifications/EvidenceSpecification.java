@@ -1,6 +1,7 @@
 package com.albadiego.breakmarket.utils.specifications;
 
 import com.albadiego.breakmarket.model.Evidence;
+import com.albadiego.breakmarket.model.Person;
 import org.springframework.data.jpa.domain.Specification;
 
 import java.time.LocalDate;
@@ -28,6 +29,28 @@ public class EvidenceSpecification {
             }
             else{
                 return builder.equal(root.get("bet").get("uuid"), evidenceUuid);
+            }
+        };
+    }
+
+    public static Specification<Evidence> evidenceAuthorUuidEquals(UUID authorUUID) {
+        return (root, query, builder) -> {
+            if(authorUUID == null) {
+                return builder.conjunction();
+            }
+            else{
+                return builder.equal(root.get("author").get("uuid"), authorUUID);
+            }
+        };
+    }
+
+    public static Specification<Evidence> evidenceDescriptionContains(String description) {
+        return (root, query, builder) -> {
+            if(description == null) {
+                return builder.conjunction();
+            }
+            else{
+                return builder.like(builder.lower(root.get("comment")), "%" + description.toLowerCase() + "%");
             }
         };
     }
