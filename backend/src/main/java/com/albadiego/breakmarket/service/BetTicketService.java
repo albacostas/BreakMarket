@@ -55,6 +55,12 @@ public class BetTicketService {
                 .orElseThrow(() -> new BetTicketNotFoundException(ticketUUID));
     }
 
+    public List<BetTicketDto> findTicketsByUser(UUID userUuid) {
+        return ticketRepository.findByUserUuid(userUuid).stream()
+                .map(BetTicketDto::from)
+                .toList();
+    }
+
     // Solo usuarios autenticados
     public Page<BetTicketDto> findByBet(UUID betUuid, UUID option, LocalDate dateStart, LocalDate dateEnd, PageRequest page) throws BetNotFoundException {
         // Obligar a que se especifique un bet UUID

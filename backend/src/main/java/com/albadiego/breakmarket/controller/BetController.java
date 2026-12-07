@@ -276,31 +276,6 @@ public class BetController {
     }
 
     @Operation(
-            summary = "Liquidar una apuesta",
-            description = "Declarar la opción ganadora: paga a los acertantes, marca perdedores como LOST y cierra el mercado"
-    )
-    @ApiResponses(value = {
-            @ApiResponse(
-                    responseCode = "200",
-                    description = "Apuesta liquidada con éxito",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = BetDto.class))
-            ),
-            @ApiResponse(responseCode = "403", description = "Solo un administrador puede liquidar apuestas"),
-            @ApiResponse(responseCode = "404", description = "La apuesta o la opción ganadora no existen"),
-            @ApiResponse(responseCode = "409", description = "La apuesta ya estaba liquidada")
-    })
-    @PostMapping("/{uuid}/resolve")
-    @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<BetDto> resolveBet(
-            @Parameter(description = "UUID de la apuesta", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
-            @PathVariable UUID uuid,
-            @Parameter(description = "UUID de la opción ganadora", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
-            @RequestParam UUID winningOptionUuid
-    ) throws BetNotFoundException, BetOptionNotFoundException {
-        return ResponseEntity.ok().headers(jsonHeaders()).body(betService.resolveBet(uuid, winningOptionUuid));
-    }
-
-    @Operation(
             summary = "Obtener las opciones de una apuesta",
             description = "Buscar todas las opciones establecidas para una apuesta identificada por su UUID"
     )
@@ -752,13 +727,11 @@ public class BetController {
     })
     @DeleteMapping("/{betUuid}/orders/{orderUUID}")
     public ResponseEntity<Void> deleteBetOrder(
-            @AuthenticationPrincipal Jwt principal,
             @Parameter(description = "UUID de la apuesta", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
             @PathVariable UUID betUuid,
             @Parameter(description = "UUID del pedido", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
             @PathVariable UUID orderUUID ) throws BetNotFoundException, BetOrderNotFoundException, BetOrderAlreadyExecutedException {
-        UserDto currentUser = userService.currentUser(principal);
-        betOrderService.delete(betUuid, currentUser.uuid(), orderUUID);
+        betOrderService.delete(betUuid, orderUUID);
         return ResponseEntity.noContent()
                 .headers(jsonHeaders()).build();
     }

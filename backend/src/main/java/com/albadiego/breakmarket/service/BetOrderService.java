@@ -60,6 +60,11 @@ public class BetOrderService {
         return order;
     }
 
+    public List<BetOrderDto> findByUser(UUID userUuid) {
+        requireUser(userUuid);
+        return betOrderRepository.findByUser_Uuid(userUuid).stream().map(BetOrderDto::from).toList();
+    }
+
     // Solo usuarios autenticados
     public Page<BetOrderDto> findByBet(
             UUID betUuid,
@@ -209,14 +214,14 @@ public class BetOrderService {
 
         // Actualizar los rates de todas las opciones
         for (BetOption op : managedBet.getBetOptions()) {
-            if(totalPool.compareTo(BigDecimal.ZERO) == 0) {
+            if (totalPool.compareTo(BigDecimal.ZERO) == 0) {
                 option.setCurrentRate(BigDecimal.ZERO);
-            }
-            else{
+            } else {
                 BigDecimal rate = option.getTotalPool()
                         .divide(totalPool, 4, RoundingMode.HALF_UP);
                 option.setCurrentRate(rate.max(BigDecimal.ZERO));
             }
+        }
 
         // Guardar la apuesta modificada
         betRepository.save(managedBet);

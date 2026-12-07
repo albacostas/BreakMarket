@@ -260,7 +260,7 @@ public class BetService {
             String state,
             LocalDate rangeStart,
             LocalDate rangeEnd,
-            PageRequest page
+            Pageable page
     ) {
         // Crear una Specification que combine los parámetros que no sean nulos de todos los posibles
         Specification<Bet> coupleFilter = BetSpecification.betCoupleUuidEquals(coupleId);

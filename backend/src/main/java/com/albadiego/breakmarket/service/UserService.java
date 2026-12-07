@@ -10,6 +10,7 @@ import com.albadiego.breakmarket.utils.patch.JsonPatchValidation;
 import com.albadiego.breakmarket.utils.specifications.UserSpecification;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -34,7 +35,7 @@ public class UserService {
     private final PatchUtils patchUtils;
 
     // Solo usuarios autenticados
-    public Page<UserDto> findAllUsers(String username, PageRequest page) {
+    public Page<UserDto> findAllUsers(String username, Pageable page) {
         // Crear el filtro de personas por nombre
         Specification<User> usernameFilter = UserSpecification.userUsernameEquals(username);
 
