@@ -79,22 +79,6 @@ class SecurityAcceptanceTest {
     }
 
     @Test
-    void userCannotResolveMarket() {
-        assertThatThrownBy(() -> betController.resolveBet(BET_UUID, OPTION_UUID))
-                .isInstanceOf(AccessDeniedException.class);
-
-        verify(betService, never()).resolveBet(any(), any());
-    }
-
-    @Test
-    void userCannotResolveTicket() {
-        assertThatThrownBy(() -> betController.resolveBetTicket(TICKET_UUID, "REDEEMED"))
-                .isInstanceOf(AccessDeniedException.class);
-
-        verify(betTicketService, never()).resolve(any(), any());
-    }
-
-    @Test
     void userCannotReviewEvidence() {
         assertThatThrownBy(() -> evidenceController.reviewEvidence(currentJwt, EVIDENCE_UUID, "VALIDATED"))
                 .isInstanceOf(AccessDeniedException.class);

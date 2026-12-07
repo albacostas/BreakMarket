@@ -1,13 +1,49 @@
 import { useEffect, useState } from 'react'
-import { Coins, TrendingUp, WalletCards } from 'lucide-react'
-import { betService } from '../services/api.js'
+import { Coins, Target, TrendingUp, WalletCards, X } from 'lucide-react'
+import { betService, orderService } from '../services/api.js'
 import { useAuth } from '../context/AuthContext.jsx'
+
+const orderStatusLabel = { PENDING: 'Pendiente', COMPLETED: 'Ejecutado', FAILED: 'Fallido' }
 
 export default function Portfolio() {
   const [tab, setTab] = useState('active')
   const [bets, setBets] = useState([])
+  const [orders, setOrders] = useState([])
+  const [ordersLoading, setOrdersLoading] = useState(false)
+  const [ordersError, setOrdersError] = useState('')
+  const [cancelling, setCancelling] = useState('')
   const { user } = useAuth()
   useEffect(() => { betService.portfolio(tab, user?.id).then(setBets).catch(() => setBets([])) }, [tab, user?.id])
+
+  useEffect(() => {
+    if (tab !== 'orders') return
+    if (!user?.id) {
+      setOrders([])
+      return
+    }
+    setOrdersLoading(true)
+    setOrdersError('')
+    orderService.portfolio(user.id)
+      .then(setOrders)
+      .catch(() => {
+        setOrders([])
+        setOrdersError('No se pudieron cargar tus pedidos.')
+      })
+      .finally(() => setOrdersLoading(false))
+  }, [tab, user?.id])
+
+  const cancelOrder = async (order) => {
+    setCancelling(order.id)
+    setOrdersError('')
+    try {
+      await orderService.cancel(order.betId, order.id)
+      setOrders((current) => current.filter((item) => item.id !== order.id))
+    } catch {
+      setOrdersError('No se pudo cancelar el pedido. Puede que ya se haya ejecutado.')
+    } finally {
+      setCancelling('')
+    }
+  }
 
   return (
     <div className="portfolio-page">
@@ -21,8 +57,28 @@ export default function Portfolio() {
         <div className="tabs" role="tablist" aria-label="Estado de apuestas">
           <button type="button" role="tab" aria-selected={tab === 'active'} className={tab === 'active' ? 'active' : ''} onClick={() => setTab('active')}>Activas</button>
           <button type="button" role="tab" aria-selected={tab === 'resolved'} className={tab === 'resolved' ? 'active' : ''} onClick={() => setTab('resolved')}>Resueltas</button>
+          <button type="button" role="tab" aria-selected={tab === 'orders'} className={tab === 'orders' ? 'active' : ''} onClick={() => setTab('orders')}>Pedidos</button>
         </div>
-        {bets.length ? bets.map((bet) => (
+        {tab === 'orders' ? (
+          ordersLoading ? <div className="empty-state">Cargando pedidos...</div> : ordersError ? (
+            <p className="form-error" role="alert">{ordersError}</p>
+          ) : orders.length ? orders.map((order) => (
+            <article className="bet-row" key={order.id}>
+              <div className="bet-status-icon" aria-hidden="true"><Target size={18} /></div>
+              <div className="bet-row-main">
+                <h3>{order.market}</h3>
+                <p>{order.option} · {order.type === 'BUY_HIGHER' ? 'si cuota >' : 'si cuota <'} {order.targetRate.toFixed(2)} · {order.time}</p>
+              </div>
+              <div className="bet-amount"><span>Posiciones</span><strong>{order.quantity}</strong></div>
+              <span className={`order-status order-status-${order.status.toLowerCase()}`}>{orderStatusLabel[order.status] || order.status}</span>
+              {order.status === 'PENDING' && (
+                <button type="button" className="order-cancel" onClick={() => cancelOrder(order)} disabled={cancelling === order.id}>
+                  <X size={14} /> {cancelling === order.id ? 'Cancelando...' : 'Cancelar'}
+                </button>
+              )}
+            </article>
+          )) : <div className="empty-state">No tienes pedidos programados.</div>
+        ) : bets.length ? bets.map((bet) => (
           <article className="bet-row" key={bet.id}>
             <div className="bet-status-icon" aria-hidden="true"><Coins size={18} /></div>
             <div className="bet-row-main"><h3>{bet.market}</h3><p>{bet.option} · x{bet.odds.toFixed(2)}</p></div>

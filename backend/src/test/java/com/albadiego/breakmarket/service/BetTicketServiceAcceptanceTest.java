@@ -24,6 +24,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
+import org.springframework.context.ApplicationEventPublisher;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
@@ -59,6 +60,7 @@ class BetTicketServiceAcceptanceTest {
     @Mock private UserRepository userRepository;
     @Mock private BetOptionRepository optionRepository;
     @Mock private BetTicketRepository ticketRepository;
+    @Mock private ApplicationEventPublisher eventPublisher;
 
     private BetTicketService service;
     private User user;
@@ -68,7 +70,8 @@ class BetTicketServiceAcceptanceTest {
 
     @BeforeEach
     void setUp() {
-        service = new BetTicketService(betRepository, userRepository, optionRepository, ticketRepository);
+        service = new BetTicketService(betRepository, userRepository, optionRepository, ticketRepository, eventPublisher);
+        when(betRepository.save(any(Bet.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         user = new User();
         user.setUuid(JWT_USER_UUID);
@@ -90,6 +93,12 @@ class BetTicketServiceAcceptanceTest {
 
         when(betRepository.findById(BET_UUID)).thenReturn(Optional.of(bet));
         when(userRepository.findById(JWT_USER_UUID)).thenReturn(Optional.of(user));
+        when(optionRepository.findByIdForUpdate(any(UUID.class))).thenAnswer(invocation -> {
+            UUID uuid = invocation.getArgument(0);
+            return bet.getBetOptions().stream()
+                    .filter(option -> option.getUuid().equals(uuid))
+                    .findFirst();
+        });
         when(ticketRepository.save(any(BetTicket.class))).thenAnswer(invocation -> {
             BetTicket ticket = invocation.getArgument(0);
             if (ticket.getUuid() == null) {

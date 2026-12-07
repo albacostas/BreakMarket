@@ -36,7 +36,9 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -179,6 +181,58 @@ class BetServiceAcceptanceTest {
         verify(userRepository).save(user);
         verify(userRepository).save(secondUser);
         verify(betTicketRepository).saveAll(tickets);
+    }
+
+    @Test
+    void closeExpiredBetsClosesOnlyActiveBetsWithPastEndDate() {
+        Bet expired = new Bet();
+        expired.setUuid(UUID.randomUUID());
+        expired.setState(BetState.ACTIVE);
+        expired.setEndDate(Instant.now().minusSeconds(60));
+
+        Bet future = new Bet();
+        future.setUuid(UUID.randomUUID());
+        future.setState(BetState.ACTIVE);
+        future.setEndDate(Instant.now().plusSeconds(3600));
+
+        // El repositorio solo devuelve las ACTIVE con endDate pasada
+        when(betRepository.findByStateAndEndDateBefore(eq(BetState.ACTIVE.name()), any(Instant.class)))
+                .thenReturn(List.of(expired));
+
+        int closed = service.closeExpiredBets();
+
+        assertThat(closed).isEqualTo(1);
+        assertThat(expired.getState()).isEqualTo(BetState.CLOSED);
+        assertThat(future.getState()).isEqualTo(BetState.ACTIVE);
+        verify(betRepository).saveAll(List.of(expired));
+    }
+
+    @Test
+    void resolveBetAllowsClosedMarketWhenAllTicketsArePending() {
+        bet.setState(BetState.CLOSED);
+        yes.setTotalPool(5);
+        no.setTotalPool(5);
+        BetTicket winner = ticket(UUID.randomUUID(), 3, yes);
+        tickets.add(winner);
+
+        BetDto result = service.resolveBet(BET_UUID, YES_UUID);
+
+        assertThat(result.state()).isEqualTo(BetState.CLOSED);
+        assertThat(winner.getState()).isEqualTo(TicketState.REDEEMED);
+        assertThat(winner.getResolvedDate()).isNotNull();
+        assertThat(user.getCoins()).isEqualByComparingTo(new BigDecimal("106"));
+    }
+
+    @Test
+    void resolveBetRejectsClosedMarketWithAlreadyResolvedTickets() {
+        bet.setState(BetState.CLOSED);
+        BetTicket alreadyResolved = ticket(UUID.randomUUID(), 3, yes);
+        alreadyResolved.setState(TicketState.REDEEMED);
+        alreadyResolved.setResolvedDate(Instant.now().minusSeconds(60));
+        tickets.add(alreadyResolved);
+
+        assertThatThrownBy(() -> service.resolveBet(BET_UUID, YES_UUID))
+                .isInstanceOf(IllegalStateException.class);
     }
 
     private BetOption option(UUID uuid, int pool) {

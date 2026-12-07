@@ -21,6 +21,8 @@ import com.albadiego.breakmarket.utils.specifications.BetSpecification;
 import lombok.AllArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.prepost.PostAuthorize;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -52,6 +54,19 @@ public class BetService {
     private final PersonRepository personRepository;
     private final JsonMapper mapper;
     private final PatchUtils patchUtils;
+
+    @Transactional
+    public int closeExpiredBets() {
+        List<Bet> expiredBets = betRepository.findByStateAndEndDateBefore(
+                BetState.ACTIVE.name(), Instant.now());
+
+        for (Bet bet : expiredBets) {
+            bet.setState(BetState.CLOSED);
+        }
+
+        betRepository.saveAll(expiredBets);
+        return expiredBets.size();
+    }
 
     @PreAuthorize("permitAll()")
     public BetDto findById(UUID uuid) throws BetNotFoundException {

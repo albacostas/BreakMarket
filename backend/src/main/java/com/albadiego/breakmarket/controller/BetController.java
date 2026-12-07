@@ -9,6 +9,7 @@ import com.albadiego.breakmarket.service.EvidenceService;
 import com.albadiego.breakmarket.service.*;
 import com.albadiego.breakmarket.utils.enums.BetOrderStatus;
 import com.albadiego.breakmarket.utils.enums.BetOrderType;
+import com.albadiego.breakmarket.utils.enums.UserRole;
 import com.fasterxml.jackson.annotation.JsonView;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -20,6 +21,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -27,6 +29,10 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.hateoas.*;
 import org.springframework.hateoas.server.EntityLinks;
 import org.springframework.hateoas.server.ExposesResourceFor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -98,12 +104,8 @@ public class BetController {
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endRange,
 
             // Parámetros para paginación
-            @Parameter(description = "Número de página", example = "1", required = false)
-            @RequestParam(required = false, defaultValue = "0") int page,
-            @Parameter(description = "Tamaño de cada página", example = "10", required = false)
-            @RequestParam(required = false, defaultValue = "10") int size,
-            @Parameter(description = "Filtro de ordenación", example = "startDate", required = false)
-            @RequestParam(required = false, defaultValue = "") List<String> sort
+            @ParameterObject
+            @PageableDefault(page = 0, size = 10) Pageable pageable
     ) {
         // Obtener la lista de apuestas
         Page<BetDto> bets = betService.filterBets(
@@ -115,11 +117,8 @@ public class BetController {
                 state,
                 startRange,
                 endRange,
-                PageRequest.of(
-                    page,
-                    size,
-                    Sort.by(sort.stream().map(key -> key.startsWith("-") ? Sort.Order.desc(key.substring(1)) : Sort.Order.asc(key)).toList())
-                ));
+                pageable
+        );
 
         // Crear el PagedModel para devolver información con HAL Forms
         PagedModel<BetDto> response = PagedModel.of(
@@ -130,15 +129,35 @@ public class BetController {
         // Añadir la información HATEOAS
         response.add(entityLinks.linkToCollectionResource(BetDto.class).withSelfRel());
         if(bets.hasNext()) {
-            response.add(linkTo(methodOn(BetController.class).getBets(coupleId, personId, authorId, description, type, state, startRange, endRange, page + 1, size, sort)).withRel(IanaLinkRelations.NEXT));
+            response.add(linkTo(methodOn(BetController.class).getBets(coupleId, personId, authorId, description, type, state, startRange, endRange,
+                    PageRequest.of(
+                        pageable.getPageNumber() + 1,
+                        pageable.getPageSize(),
+                        pageable.getSort()
+                    ))).withRel(IanaLinkRelations.NEXT));
         }
         if(bets.hasPrevious()) {
-            response.add(linkTo(methodOn(BetController.class).getBets(coupleId, personId, authorId, description, type, state, startRange, endRange, page - 1, size, sort)).withRel(IanaLinkRelations.PREVIOUS));
+            response.add(linkTo(methodOn(BetController.class).getBets(coupleId, personId, authorId, description, type, state, startRange, endRange,
+                    PageRequest.of(
+                        pageable.getPageNumber() - 1,
+                        pageable.getPageSize(),
+                        pageable.getSort()
+                    ))).withRel(IanaLinkRelations.PREVIOUS));
 
         }
         if(bets.getTotalPages() > 0) {
-            response.add(linkTo(methodOn(BetController.class).getBets(coupleId, personId, authorId, description, type, state, startRange, endRange, 0, size, sort)).withRel(IanaLinkRelations.FIRST));
-            response.add(linkTo(methodOn(BetController.class).getBets(coupleId, personId, authorId, description, type, state, startRange, endRange, bets.getTotalPages() - 1, size, sort)).withRel(IanaLinkRelations.LAST));
+            response.add(linkTo(methodOn(BetController.class).getBets(coupleId, personId, authorId, description, type, state, startRange, endRange,
+                    PageRequest.of(
+                        0,
+                        pageable.getPageSize(),
+                        pageable.getSort()
+                    ))).withRel(IanaLinkRelations.FIRST));
+            response.add(linkTo(methodOn(BetController.class).getBets(coupleId, personId, authorId, description, type, state, startRange, endRange,
+                    PageRequest.of(
+                        bets.getTotalPages() - 1,
+                        pageable.getPageSize(),
+                        pageable.getSort()
+                    ))).withRel(IanaLinkRelations.LAST));
 
         }
 
@@ -254,6 +273,31 @@ public class BetController {
         response.add(linkTo(methodOn(BetController.class).getBetTickets(uuid, null, null, null, 0, 10, Collections.emptyList())).withRel("createBetTicket"));
 
         return ResponseEntity.ok().headers(jsonHeaders()).body(response);
+    }
+
+    @Operation(
+            summary = "Liquidar una apuesta",
+            description = "Declarar la opción ganadora: paga a los acertantes, marca perdedores como LOST y cierra el mercado"
+    )
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Apuesta liquidada con éxito",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = BetDto.class))
+            ),
+            @ApiResponse(responseCode = "403", description = "Solo un administrador puede liquidar apuestas"),
+            @ApiResponse(responseCode = "404", description = "La apuesta o la opción ganadora no existen"),
+            @ApiResponse(responseCode = "409", description = "La apuesta ya estaba liquidada")
+    })
+    @PostMapping("/{uuid}/resolve")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<BetDto> resolveBet(
+            @Parameter(description = "UUID de la apuesta", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
+            @PathVariable UUID uuid,
+            @Parameter(description = "UUID de la opción ganadora", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
+            @RequestParam UUID winningOptionUuid
+    ) throws BetNotFoundException, BetOptionNotFoundException {
+        return ResponseEntity.ok().headers(jsonHeaders()).body(betService.resolveBet(uuid, winningOptionUuid));
     }
 
     @Operation(
@@ -708,11 +752,13 @@ public class BetController {
     })
     @DeleteMapping("/{betUuid}/orders/{orderUUID}")
     public ResponseEntity<Void> deleteBetOrder(
+            @AuthenticationPrincipal Jwt principal,
             @Parameter(description = "UUID de la apuesta", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
             @PathVariable UUID betUuid,
             @Parameter(description = "UUID del pedido", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
             @PathVariable UUID orderUUID ) throws BetNotFoundException, BetOrderNotFoundException, BetOrderAlreadyExecutedException {
-        betOrderService.delete(betUuid, orderUUID);
+        UserDto currentUser = userService.currentUser(principal);
+        betOrderService.delete(betUuid, currentUser.uuid(), orderUUID);
         return ResponseEntity.noContent()
                 .headers(jsonHeaders()).build();
     }

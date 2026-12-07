@@ -1,7 +1,5 @@
 package com.albadiego.breakmarket.service;
 
-import com.albadiego.breakmarket.dto.BetDto;
-import com.albadiego.breakmarket.dto.CoupleDto;
 import com.albadiego.breakmarket.dto.CreateEvidenceDto;
 import com.albadiego.breakmarket.dto.EvidenceDto;
 import com.albadiego.breakmarket.exceptions.*;
@@ -9,7 +7,6 @@ import com.albadiego.breakmarket.model.*;
 import com.albadiego.breakmarket.repository.*;
 import com.albadiego.breakmarket.utils.enums.*;
 import com.albadiego.breakmarket.utils.patch.JsonPatchValidation;
-import com.albadiego.breakmarket.utils.specifications.CoupleSpecification;
 import com.albadiego.breakmarket.utils.specifications.EvidenceSpecification;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;

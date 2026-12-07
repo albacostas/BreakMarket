@@ -1,8 +1,13 @@
 package com.albadiego.breakmarket.controller;
 
 import com.albadiego.breakmarket.dto.EvidenceDto;
+import com.albadiego.breakmarket.dto.BetOrderDto;
+import com.albadiego.breakmarket.dto.BetTicketDto;
+import com.albadiego.breakmarket.dto.PublicUserDto;
 import com.albadiego.breakmarket.dto.UserDto;
 import com.albadiego.breakmarket.exceptions.*;
+import com.albadiego.breakmarket.service.BetOrderService;
+import com.albadiego.breakmarket.service.BetTicketService;
 import com.albadiego.breakmarket.service.UserService;
 import com.albadiego.breakmarket.utils.enums.UserRole;
 import com.fasterxml.jackson.annotation.JsonView;
@@ -15,6 +20,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.AllArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -22,6 +28,9 @@ import org.springframework.hateoas.EntityModel;
 import org.springframework.hateoas.IanaLinkRelations;
 import org.springframework.hateoas.MediaTypes;
 import org.springframework.hateoas.PagedModel;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -42,6 +51,8 @@ import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.methodOn;
 @AllArgsConstructor
 public class UserController {
     private final UserService userService;
+    private final BetTicketService betTicketService;
+    private final BetOrderService betOrderService;
 
     @Operation(
             summary = "Obtener una lista de todos los usuarios",
@@ -63,21 +74,13 @@ public class UserController {
             @RequestParam(required = false) String username,
 
             // Parámetros para paginación
-            @Parameter(description = "Número de página", example = "1", required = false)
-            @RequestParam(required = false, defaultValue = "0") int page,
-            @Parameter(description = "Tamaño de cada página", example = "10", required = false)
-            @RequestParam(required = false, defaultValue = "10") int size,
-            @Parameter(description = "Filtro de ordenación", example = "startDate", required = false)
-            @RequestParam(required = false, defaultValue = "") List<String> sort
+            @ParameterObject
+            @PageableDefault(page = 0, size = 10) Pageable pageable
     ) {
         // Buscar la lista de usuarios aplicando los filtros establecidos
         Page<UserDto> users = userService.findAllUsers(
                 username,
-                PageRequest.of(
-                        page,
-                        size,
-                        Sort.by(sort.stream().map(key -> key.startsWith("-") ? Sort.Order.desc(key.substring(1)) : Sort.Order.asc(key)).toList())
-                )
+                pageable
         );
 
         // Crear el objeto PagedModel a partir de los resultados
@@ -89,15 +92,39 @@ public class UserController {
 
         // Añadir información de HATEOAS
         if(users.hasNext()) {
-            response.add(linkTo(methodOn(UserController.class).getAllUsers(username,page + 1, size, sort)).withRel(IanaLinkRelations.NEXT));
+            response.add(linkTo(methodOn(UserController.class).getAllUsers(
+                    username,
+                    PageRequest.of(
+                        pageable.getPageNumber() + 1,
+                        pageable.getPageSize(),
+                        pageable.getSort()
+                    ))).withRel(IanaLinkRelations.NEXT));
         }
         if(users.hasPrevious()) {
-            response.add(linkTo(methodOn(UserController.class).getAllUsers(username, page - 1, size, sort)).withRel(IanaLinkRelations.PREVIOUS));
+            response.add(linkTo(methodOn(UserController.class).getAllUsers(
+                    username,
+                    PageRequest.of(
+                        pageable.getPageNumber() - 1,
+                        pageable.getPageSize(),
+                        pageable.getSort()
+                    ))).withRel(IanaLinkRelations.PREVIOUS));
 
         }
         if(users.getTotalPages() > 0) {
-            response.add(linkTo(methodOn(UserController.class).getAllUsers(username, 0, size, sort)).withRel(IanaLinkRelations.FIRST));
-            response.add(linkTo(methodOn(UserController.class).getAllUsers(username, users.getTotalPages() - 1, size, sort)).withRel(IanaLinkRelations.LAST));
+            response.add(linkTo(methodOn(UserController.class).getAllUsers(
+                    username,
+                    PageRequest.of(
+                        0,
+                        pageable.getPageSize(),
+                        pageable.getSort()
+                    ))).withRel(IanaLinkRelations.FIRST));
+            response.add(linkTo(methodOn(UserController.class).getAllUsers(
+                    username,
+                    PageRequest.of(
+                        users.getTotalPages() - 1,
+                        pageable.getPageSize(),
+                        pageable.getSort()
+                    ))).withRel(IanaLinkRelations.LAST));
 
         }
 
@@ -106,7 +133,7 @@ public class UserController {
 
     @Operation(
             summary = "Obtener un usuario por su ID",
-            description = "Buscar un usuario a partir de su identificador único y obtener toda su información"
+            description = "Buscar un usuario a partir de su identificador único y obtener su información pública"
     )
     @ApiResponses(value = {
             @ApiResponse(
@@ -130,5 +157,60 @@ public class UserController {
         // Añadir información de HATEOAS
 
         return ResponseEntity.ok(response);
+    }
+
+
+    @Operation(
+            summary = "Obtener los tickets de un usuario",
+            description = "Listar todos los tickets comprados por un usuario. Solo el propio usuario o un administrador pueden consultarlos"
+    )
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Tickets obtenidos con éxito",
+                    content = @Content(mediaType = "application/json", array = @ArraySchema(
+                            schema = @Schema(implementation = BetTicketDto.class)
+                    ))
+            ),
+            @ApiResponse(responseCode = "403", description = "El usuario autenticado no puede consultar los tickets de otro usuario")
+    })
+    @GetMapping("/{uuid}/tickets")
+    public ResponseEntity<List<BetTicketDto>> getUserTickets(
+            @AuthenticationPrincipal Jwt principal,
+            @Parameter(description = "UUID del usuario", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
+            @PathVariable UUID uuid
+    ) {
+        UserDto currentUser = userService.currentUser(principal);
+        if (!currentUser.uuid().equals(uuid) && currentUser.role() != UserRole.ADMIN) {
+            throw new AccessDeniedException("Solo puedes consultar tus propios tickets");
+        }
+        return ResponseEntity.ok(betTicketService.findTicketsByUser(uuid));
+    }
+
+    @Operation(
+            summary = "Obtener los pedidos de un usuario",
+            description = "Buscar todos los pedidos (pendientes, ejecutados o fallidos) realizados por un usuario concreto"
+    )
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Pedidos obtenidos con éxito",
+                    content = @Content(mediaType = "application/json", array = @ArraySchema(
+                            schema = @Schema(implementation = BetOrderDto.class)
+                    ))
+            ),
+            @ApiResponse(responseCode = "403", description = "El usuario autenticado no puede consultar los pedidos de otro usuario")
+    })
+    @GetMapping("/{uuid}/orders")
+    public ResponseEntity<List<BetOrderDto>> getUserOrders(
+            @AuthenticationPrincipal Jwt principal,
+            @Parameter(description = "UUID del usuario", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
+            @PathVariable UUID uuid
+    ) {
+        UserDto currentUser = userService.currentUser(principal);
+        if (!currentUser.uuid().equals(uuid) && currentUser.role() != UserRole.ADMIN) {
+            throw new AccessDeniedException("Solo puedes consultar tus propios pedidos");
+        }
+        return ResponseEntity.ok(betOrderService.findByUser(uuid));
     }
 }

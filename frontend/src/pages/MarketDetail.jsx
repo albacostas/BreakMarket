@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { Clock3, CircleDollarSign, Send, TrendingUp } from 'lucide-react'
-import { evidenceService, marketService, ticketService } from '../services/api.js'
+import { Clock3, CircleDollarSign, Send, Target, TrendingUp, X } from 'lucide-react'
+import { evidenceService, marketService, orderService, ticketService } from '../services/api.js'
 import { useBetSlip } from '../context/BetSlipContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 
@@ -27,6 +27,16 @@ export default function MarketDetail() {
   const { user } = useAuth()
   const [activityLoading, setActivityLoading] = useState(true)
   const [activityError, setActivityError] = useState('')
+  const [orders, setOrders] = useState([])
+  const [ordersLoading, setOrdersLoading] = useState(false)
+  const [ordersError, setOrdersError] = useState('')
+  const [orderNotice, setOrderNotice] = useState('')
+  const [orderOption, setOrderOption] = useState('')
+  const [orderType, setOrderType] = useState('BUY_HIGHER')
+  const [orderQuantity, setOrderQuantity] = useState(1)
+  const [orderTarget, setOrderTarget] = useState('')
+  const [submittingOrder, setSubmittingOrder] = useState(false)
+  const [cancellingOrder, setCancellingOrder] = useState('')
 
   const rateHistory = useMemo(() => {
     if (!market) return []
@@ -76,6 +86,24 @@ export default function MarketDetail() {
       .finally(() => setActivityLoading(false))
   }, [id])
 
+  const loadOrders = useCallback(() => {
+    if (!user?.id) {
+      setOrders([])
+      return
+    }
+    setOrdersLoading(true)
+    setOrdersError('')
+    orderService.listForBet(id, user.id)
+      .then(setOrders)
+      .catch(() => {
+        setOrders([])
+        setOrdersError('No se pudieron cargar tus pedidos.')
+      })
+      .finally(() => setOrdersLoading(false))
+  }, [id, user?.id])
+
+  useEffect(() => { loadOrders() }, [loadOrders])
+
   useEffect(() => {
     marketService.get(id).then(setMarket).catch(() => setError('No se pudo cargar este mercado desde la API.'))
     setEvidence([])
@@ -96,6 +124,10 @@ export default function MarketDetail() {
     return () => window.removeEventListener('bm-bet-placed', refresh)
   }, [id, loadActivity])
 
+  useEffect(() => {
+    if (!orderOption && market?.options?.length) setOrderOption(market.options[0].id)
+  }, [market, orderOption])
+
   if (error) return <div className="loading-page api-error" role="alert">{error}</div>
   if (!market) return <div className="loading-page">Cargando el salseo...</div>
   const submitComment = async (event) => {
@@ -115,6 +147,59 @@ export default function MarketDetail() {
   }
 
   const evidenceStateLabel = { PENDING: 'Pendiente de revisión', VALIDATED: 'Validada', NOT_ACCEPTED: 'No aceptada' }
+  const orderStatusLabel = { PENDING: 'Pendiente', COMPLETED: 'Ejecutado', FAILED: 'Fallido' }
+
+  const submitOrder = async (event) => {
+    event.preventDefault()
+    if (!user?.id || submittingOrder) return
+    const quantity = Number(orderQuantity)
+    const targetRate = Number(orderTarget)
+    if (!Number.isInteger(quantity) || quantity < 1) {
+      setOrdersError('La cantidad debe ser un número entero mayor que cero.')
+      return
+    }
+    if (!Number.isFinite(targetRate) || targetRate <= 0) {
+      setOrdersError('La cuota límite debe ser un número mayor que cero.')
+      return
+    }
+    if (!orderOption) {
+      setOrdersError('Selecciona una opción para el pedido.')
+      return
+    }
+    setSubmittingOrder(true)
+    setOrdersError('')
+    setOrderNotice('')
+    try {
+      await orderService.create(id, {
+        userId: user.id,
+        optionId: orderOption,
+        quantity,
+        order: orderType,
+        targetRate,
+      })
+      setOrderNotice('Pedido programado. Se ejecutará cuando la cuota cumpla la condición.')
+      setOrderTarget('')
+      loadOrders()
+    } catch {
+      setOrdersError('No se pudo crear el pedido. Revisa tu saldo y la cuota límite.')
+    } finally {
+      setSubmittingOrder(false)
+    }
+  }
+
+  const cancelOrder = async (orderId) => {
+    setCancellingOrder(orderId)
+    setOrdersError('')
+    setOrderNotice('')
+    try {
+      await orderService.cancel(id, orderId)
+      setOrders((current) => current.filter((order) => order.id !== orderId))
+    } catch {
+      setOrdersError('No se pudo cancelar el pedido. Puede que ya se haya ejecutado.')
+    } finally {
+      setCancellingOrder('')
+    }
+  }
 
   return (
     <div className="detail-page">
@@ -188,6 +273,68 @@ export default function MarketDetail() {
           ))}
         </section>
       </div>
+
+      <section className="social-card glass" aria-labelledby="orders-title">
+        <div className="section-heading"><div><Target size={18} /><h2 id="orders-title">Pedidos programados</h2></div><span className="chart-caption">Compras automáticas al alcanzar tu cuota límite</span></div>
+        <p className="evidence-intro">Un pedido no compra todavía: se ejecuta solo cuando la cuota de la opción supere o baje de tu límite. Mientras siga pendiente puedes cancelarlo sin coste.</p>
+        {user?.id ? (
+          <form className="order-form" onSubmit={submitOrder}>
+            <div>
+              <label htmlFor="order-option">Opción</label>
+              <select id="order-option" value={orderOption} onChange={(event) => setOrderOption(event.target.value)} disabled={submittingOrder}>
+                {market.options.map((option) => (
+                  <option key={option.id} value={option.id}>{option.label} · x{option.odds.toFixed(2)}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="order-type">Condición</label>
+              <select id="order-type" value={orderType} onChange={(event) => setOrderType(event.target.value)} disabled={submittingOrder}>
+                <option value="BUY_HIGHER">Comprar si la cuota supera el límite</option>
+                <option value="BUY_LOWER">Comprar si la cuota baja del límite</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="order-quantity">Posiciones</label>
+              <input id="order-quantity" type="number" min="1" step="1" value={orderQuantity} onChange={(event) => setOrderQuantity(event.target.value)} disabled={submittingOrder} required />
+            </div>
+            <div>
+              <label htmlFor="order-target">Cuota límite</label>
+              <input id="order-target" type="number" min="0.01" step="0.01" value={orderTarget} onChange={(event) => setOrderTarget(event.target.value)} placeholder="0.50" disabled={submittingOrder} required />
+            </div>
+            <button type="submit" className="next-button" disabled={submittingOrder || market.status !== 'ACTIVE'}>
+              <Target size={16} /> {submittingOrder ? 'Programando...' : 'Programar pedido'}
+            </button>
+            {market.status !== 'ACTIVE' && <p className="couple-state">El mercado está cerrado: no admite pedidos nuevos.</p>}
+          </form>
+        ) : <p className="couple-state">Inicia sesión para programar pedidos.</p>}
+        {orderNotice && <p className="couple-state" role="status">{orderNotice}</p>}
+        {ordersError && <p className="form-error" role="alert">{ordersError}</p>}
+        {ordersLoading ? <p className="couple-state">Cargando pedidos...</p> : orders.length ? (
+          <div className="order-list">{orders.map((order) => {
+            const option = market.options.find((item) => item.id === order.optionId)
+            const condition = order.type === 'BUY_HIGHER'
+              ? `se ejecuta si la cuota supera ${order.targetRate.toFixed(2)}`
+              : `se ejecuta si la cuota baja de ${order.targetRate.toFixed(2)}`
+            return (
+              <article key={order.id} className="order-item">
+                <div className="order-item-main">
+                  <strong>{option?.label || order.optionId}</strong>
+                  <p>{order.quantity} posiciones · {condition}</p>
+                  <time>{order.time}</time>
+                </div>
+                <span className={`order-status order-status-${order.status.toLowerCase()}`}>{orderStatusLabel[order.status] || order.status}</span>
+                {order.status === 'PENDING' && (
+                  <button type="button" className="order-cancel" onClick={() => cancelOrder(order.id)} disabled={cancellingOrder === order.id}>
+                    <X size={14} /> {cancellingOrder === order.id ? 'Cancelando...' : 'Cancelar'}
+                  </button>
+                )}
+                {order.error && <small className="order-error">{order.error}</small>}
+              </article>
+            )
+          })}</div>
+        ) : <div className="empty-state">No tienes pedidos programados en este mercado.</div>}
+      </section>
 
       <section className="social-card glass" aria-labelledby="evidence-title">
         <div className="section-heading"><div><h2 id="evidence-title">Pruebas del mercado</h2></div></div>

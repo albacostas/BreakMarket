@@ -95,6 +95,8 @@ export const mockActivity = [
 
 const fallback = (data) => Promise.resolve({ data })
 
+const unwrapPage = (data) => (Array.isArray(data) ? data : (data?.content ?? []))
+
 const useMocks = import.meta.env.VITE_USE_MOCKS === 'true'
 
 const avatarFor = (name = '') => `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=2E213B&color=F8F9FA&bold=true`
@@ -161,7 +163,7 @@ const getBackendMarkets = async (params = {}) => {
       type: params.type && params.type !== 'ALL' ? params.type : undefined,
     },
   })
-  return Promise.all(bets.map(async (bet) => {
+  return Promise.all(unwrapPage(bets).map(async (bet) => {
     const [{ data: couple }, { data: options }] = await Promise.all([
       api.get(`/couples/${bet.coupleUuid}`),
       api.get(`/bets/${bet.uuid}/options`),
@@ -235,9 +237,12 @@ export const evidenceService = {
       time: formatClosingDate(data.submittedDate),
     }
   },
-  pending: async () => (await api.get('/evidence', { params: { state: 'PENDING' } })).data,
+  pending: async () => {
+    const { data } = await api.get('/evidence', { params: { state: 'PENDING' } })
+    return unwrapPage(data)
+  },
   review: async (uuid, reviewerUuid, state) => (
-    await api.patch(`/evidence/${uuid}/review`, null, { params: { reviewerUuid, state } })
+    await api.patch(`/evidence/${uuid}`, null, { params: { state } })
   ).data,
 }
 
@@ -255,6 +260,66 @@ export const ticketService = {
     }))
   },
 }
+
+export const orderService = {
+  listForBet: async (betId, authorID) => {
+    const { data } = await api.get(`/bets/${betId}/orders`, {
+      params: authorID ? { authorID } : undefined,
+    })
+    return data.map(normalizeOrder)
+  },
+  create: async (betId, payload) => {
+    const { data } = await api.post(`/bets/${betId}/orders`, {
+      userUUID: payload.userId,
+      optionUUID: payload.optionId,
+      quantity: payload.quantity,
+      order: payload.order,
+      targetRate: payload.targetRate,
+    })
+    return normalizeOrder(data)
+  },
+  cancel: async (betId, orderId) => {
+    await api.delete(`/bets/${betId}/orders/${orderId}`)
+  },
+  portfolio: async (userId) => {
+    if (!userId) return []
+    const [{ data: orders }, { data: betsPage }] = await Promise.all([
+      api.get(`/users/${userId}/orders`),
+      api.get('/bets'),
+    ])
+    const bets = unwrapPage(betsPage)
+    const betById = new Map(bets.map(bet => [bet.uuid, bet]))
+    const optionLabels = new Map()
+    await Promise.all([...new Set(orders.map(order => order.betUUID))].map(async (betUUID) => {
+      try {
+        const { data: options } = await api.get(`/bets/${betUUID}/options`)
+        optionLabels.set(betUUID, new Map(options.map(option => [option.uuid, option.description])))
+      } catch {
+        optionLabels.set(betUUID, new Map())
+      }
+    }))
+    return orders.map(order => ({
+      ...normalizeOrder(order),
+      market: betById.get(order.betUUID)?.description || 'Mercado',
+      option: optionLabels.get(order.betUUID)?.get(order.optionUUID) || order.optionUUID,
+    }))
+  },
+}
+
+const normalizeOrder = (order) => ({
+  id: order.orderUUID,
+  betId: order.betUUID,
+  optionId: order.optionUUID,
+  userId: order.userUUID,
+  type: order.orderType,
+  targetRate: Number(order.targetRate),
+  quantity: order.quantity,
+  status: order.status,
+  ticket: order.ticket || null,
+  error: order.errorMessage || '',
+  createdDate: order.createdDate,
+  time: formatClosingDate(order.createdDate),
+})
 
 export const betService = {
   place: async (payload) => {
@@ -275,7 +340,7 @@ export const betService = {
   portfolio: async (status, userId) => {
     if (!userId) return []
     const { data: bets } = await api.get('/bets')
-    const tickets = (await Promise.all(bets.map(async (bet) => {
+    const tickets = (await Promise.all(unwrapPage(bets).map(async (bet) => {
       const [{ data }, { data: options }] = await Promise.all([
         api.get(`/bets/${bet.uuid}/tickets`, { params: { authorID: userId } }),
         api.get(`/bets/${bet.uuid}/options`),
@@ -298,10 +363,6 @@ export const betService = {
       ? ticket.status === 'RESOLVED'
       : ticket.status === 'ACTIVE')
   },
-  resolveTicket: async (ticketUuid, state) => {
-    const { data } = await api.patch(`/bets/tickets/${ticketUuid}/resolve`, null, { params: { state } })
-    return data
-  },
 }
 
 export const authService = {
@@ -318,7 +379,7 @@ const normalizeUser = (user) => ({
 export const userService = {
   list: async () => {
     const { data } = await api.get('/users')
-    return data.map(normalizeUser)
+    return unwrapPage(data).map(normalizeUser)
   },
   me: async () => {
     return authService.me()

@@ -1,8 +1,8 @@
 package com.albadiego.breakmarket.events;
 
+import com.albadiego.breakmarket.exceptions.NotEnoughCoinsException;
 import com.albadiego.breakmarket.model.BetOption;
 import com.albadiego.breakmarket.model.BetOrder;
-import com.albadiego.breakmarket.model.BetTicket;
 import com.albadiego.breakmarket.repository.BetOrderRepository;
 import com.albadiego.breakmarket.service.BetOrderService;
 import com.albadiego.breakmarket.utils.enums.BetOrderStatus;
@@ -32,24 +32,30 @@ public class BetEventListener {
 
         // Comprobar cuáles de los pedidos se cumplen con las nuevas condiciones
         for (BetOrder order : activeOrders) {
-            // Obtener el precio de su opción
-            int index = event.options().indexOf(order.getOption());
-            BetOption updatedOption = event.options().get(index);
+            // Localizar la opción actualizada del pedido por su UUID
+            BetOption updatedOption = event.options().stream()
+                    .filter(option -> option.getUuid().equals(order.getOption().getUuid()))
+                    .findFirst()
+                    .orElse(null);
+
+            if (updatedOption == null) {
+                continue;
+            }
 
             // Comprobar si se cumple la condición
-            if(order.getOrderType().equals(BetOrderType.BUY_HIGHER)) {
-                // Comprobar si el precio cumple la condición
-                if(updatedOption.getCurrentRate().compareTo(order.getTargetRate()) > 0) {
+            boolean conditionMet = order.getOrderType().equals(BetOrderType.BUY_HIGHER)
+                    ? updatedOption.getCurrentRate().compareTo(order.getTargetRate()) > 0
+                    : updatedOption.getCurrentRate().compareTo(order.getTargetRate()) < 0;
+
+            if (conditionMet) {
+                try {
                     // Comprar la posición por el precio actual
-                    BetTicket ticket = betOrderService.buyPosition(order.getBet(), updatedOption, order.getUser(), order);
+                    betOrderService.buyPosition(order.getBet(), updatedOption, order.getUser(), order);
+                } catch (NotEnoughCoinsException e) {
+                    // buyPosition deja el pedido marcado como FAILED; se persiste abajo
                 }
-            }
-            else {
-                // Comprobar si el precio cumple la condición
-                if(updatedOption.getCurrentRate().compareTo(order.getTargetRate()) < 0) {
-                    // Comprar la posición por el precio actual
-                    BetTicket ticket = betOrderService.buyPosition(order.getBet(), updatedOption, order.getUser(), order);
-                }
+                // El pedido se ejecuta fuera de una transacción abierta: hay que guardarlo explícitamente
+                betOrderRepository.save(order);
             }
         }
     }
@@ -65,5 +71,8 @@ public class BetEventListener {
             order.setStatus(BetOrderStatus.FAILED);
             order.setErrorMessage("La apuesta ha cerrado antes de poder completar el pedido");
         }
+
+        // El listener se ejecuta fuera de la transacción original: persistir los cambios
+        betOrderRepository.saveAll(orders);
     }
 }
