@@ -18,6 +18,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
@@ -33,12 +34,14 @@ import java.util.stream.Stream;
 @Service
 @AllArgsConstructor
 @Transactional(readOnly = true)
+@PreAuthorize("isAuthenticated()")
 public class CoupleService {
     private final CoupleRepository coupleRepository;
     private final PersonRepository personRepository;
     private final ObjectMapper mapper;
     private final PatchUtils patchUtils;
 
+    // Solo usuarios autenticados
     public Page<CoupleDto> findCouples(
             List<UUID> members,
             List<String> names,
@@ -61,6 +64,7 @@ public class CoupleService {
         return results.map(CoupleDto::from);
     }
 
+    // Solo usuarios autenticados
     public CoupleDto findCoupleByUuid(UUID uuid) throws CoupleNotFoundException {
         return coupleRepository
                 .findById(uuid)
@@ -68,6 +72,7 @@ public class CoupleService {
                 .orElseThrow( () -> new CoupleNotFoundException(uuid) );
     }
 
+    // Solo usuarios autenticados
     @Transactional
     public CoupleDto insertCouple(CreateCoupleDto couple) throws PersonNotFoundException, CoupleAlreadyExistsException, InvalidCoupleSizeException {
         // Obtener únicamente los miembros diferentes de la pareja
@@ -108,6 +113,7 @@ public class CoupleService {
     }
 
     @Transactional
+    @PreAuthorize("hasRole('ADMIN')")
     public CoupleDto updateCouple(UUID uuid, List<Map<String, Object>> changes) throws CoupleNotFoundException, UnsupportedPatchPathException, InvalidEnumStateException, InvalidDateException {
         // Buscar la pareja en la base de datos
         Couple couple = coupleRepository.findById(uuid).orElseThrow( () -> new CoupleNotFoundException(uuid) );

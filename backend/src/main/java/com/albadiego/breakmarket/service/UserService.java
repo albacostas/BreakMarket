@@ -11,6 +11,7 @@ import com.albadiego.breakmarket.utils.specifications.UserSpecification;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.AllArgsConstructor;
@@ -26,11 +27,13 @@ import java.util.UUID;
 @Service
 @AllArgsConstructor
 @Transactional(readOnly = true)
+@PreAuthorize("isAuthenticated()")
 public class UserService {
     private final UserRepository userRepository;
     private final ObjectMapper mapper;
     private final PatchUtils patchUtils;
 
+    // Solo usuarios autenticados
     public Page<UserDto> findAllUsers(String username, PageRequest page) {
         // Crear el filtro de personas por nombre
         Specification<User> usernameFilter = UserSpecification.userUsernameEquals(username);
@@ -43,6 +46,7 @@ public class UserService {
         return results.map(UserDto::from);
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     public UserDto findUserByUuid(UUID uuid) throws UserNotFoundException {
         return userRepository
                 .findById(uuid)
@@ -63,6 +67,7 @@ public class UserService {
                         Auth0Claims.requireRole(principal)));
     }
 
+    // Solo usuarios autenticados
     @Transactional
     public UserDto syncOAuthUser(String sub, String email, String name, String preferredUsername, UserRole role) {
         if (sub == null || sub.isBlank()) {

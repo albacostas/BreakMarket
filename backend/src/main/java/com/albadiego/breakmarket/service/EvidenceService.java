@@ -15,6 +15,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.security.access.prepost.PostAuthorize;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
@@ -29,6 +31,7 @@ import java.util.stream.Stream;
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
+@PreAuthorize("isAuthenticated()")
 public class EvidenceService {
 
     private final EvidenceRepository evidenceRepository;
@@ -39,6 +42,7 @@ public class EvidenceService {
     private final ObjectMapper mapper;
     private final PatchUtils patchUtils;
 
+    @PreAuthorize("hasRole('ADMIN')")
     public Page<EvidenceDto> findAll(
             String state,
             UUID betID,
@@ -69,6 +73,7 @@ public class EvidenceService {
         return results.map(EvidenceDto::from);
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     public EvidenceDto findById(UUID uuid) {
         return evidenceRepository
                 .findById(uuid)
@@ -76,15 +81,7 @@ public class EvidenceService {
                 .orElseThrow(() -> new EvidenceNotFoundException(uuid));
     }
 
-    public List<EvidenceDto> findByBet(UUID betUuid) {
-        requireBet(betUuid);
-        return evidenceRepository
-                .findByBetUuid(betUuid)
-                .stream()
-                .map(EvidenceDto::from)
-                .toList();
-    }
-
+    // Solo disponible para usuarios autenticados
     public Page<EvidenceDto> filterByBet(
             UUID betUuid,
             String state,
@@ -112,14 +109,7 @@ public class EvidenceService {
         return results.map(EvidenceDto::from);
     }
 
-    public List<EvidenceDto> findPending() {
-        return evidenceRepository
-                .findByState("PENDING")
-                .stream()
-                .map(EvidenceDto::from)
-                .toList();
-    }
-
+    // Solo disponible para usuarios autenticados
     @Transactional
     public EvidenceDto submit(UUID betUuid, CreateEvidenceDto createEvidenceDto, UUID authorUuid) throws BetNotFoundException, BetOptionNotFoundException, BetClosedException {
         Bet bet = requireBet(betUuid);
@@ -138,6 +128,7 @@ public class EvidenceService {
     }
 
     @Transactional
+    @PreAuthorize("hasRole('ADMIN')")
     public EvidenceDto review(UUID uuid, UUID reviewerUuid, List<Map<String, Object>> changes) throws UserNotFoundException, UnsupportedPatchPathException, InvalidEnumStateException {
         // Comprobar que el usuario existe
         User reviewer = requireUser(reviewerUuid);
@@ -230,6 +221,7 @@ public class EvidenceService {
     }
 
     @Transactional
+    @PostAuthorize("@userAuthorization.authorizeEvidenceDelete(authentication.principal, #uuid)")
     public void delete(UUID uuid) throws EvidenceNotFoundException, EvidenceAlreadyReviewedException {
         // Comprobar que existe la prueba indicada
         Evidence evidence = evidenceRepository.findById(uuid)

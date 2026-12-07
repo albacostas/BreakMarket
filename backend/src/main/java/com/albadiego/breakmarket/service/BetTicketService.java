@@ -21,6 +21,8 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.security.access.prepost.PostAuthorize;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,6 +37,7 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
+@PreAuthorize("isAuthenticated()")
 public class BetTicketService {
     private final BetRepository betRepository;
     private final UserRepository userRepository;
@@ -42,6 +45,7 @@ public class BetTicketService {
     private final BetTicketRepository ticketRepository;
     private final ApplicationEventPublisher eventPublisher;
 
+    @PostAuthorize("@userAuthorization.authorize(authentication.principal, returnObject.userUuid)")
     public BetTicketDto findById(UUID betUUID, UUID ticketUUID) throws BetNotFoundException, BetTicketNotFoundException {
         // Comprobar que existe la apuesta especificada
         betRepository.findById(betUUID)
@@ -51,11 +55,7 @@ public class BetTicketService {
                 .orElseThrow(() -> new BetTicketNotFoundException(ticketUUID));
     }
 
-    public List<BetTicket> findByUser(UUID userUuid) {
-        requireUser(userUuid);
-        return ticketRepository.findByUserUuid(userUuid);
-    }
-
+    // Solo usuarios autenticados
     public Page<BetTicketDto> findByBet(UUID betUuid, UUID option, LocalDate dateStart, LocalDate dateEnd, PageRequest page) throws BetNotFoundException {
         // Obligar a que se especifique un bet UUID
         requireBet(betUuid);
@@ -77,6 +77,7 @@ public class BetTicketService {
         return results.map(BetTicketDto::from);
     }
 
+    // Solo usuarios autenticados
     @Transactional
     public BetTicketDto create(UUID betUuid, CreateBetTicketDto createBetTicketDto, UUID userUuid) throws BetNotFoundException, BetOptionNotFoundException, BetClosedException, InvalidBetTicketQuantityException, NotEnoughCoinsException {
         // Comprobar que la apuesta existe

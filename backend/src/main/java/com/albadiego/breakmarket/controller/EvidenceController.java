@@ -70,7 +70,6 @@ public class EvidenceController {
             )
     })
     @GetMapping(produces = MediaTypes.HAL_JSON_VALUE)
-    @PreAuthorize("hasRole('ADMIN')")
     @JsonView(EvidenceDto.EvidenceSummaryView.class)
     public ResponseEntity<PagedModel<EvidenceDto>> getAllEvidences(
             @Parameter(description = "Estado de la prueba", schema = @Schema(allowableValues = {"PENDING", "VALIDATED", "NOT_ACCEPTED"}), example = "PENDING", required = false)
@@ -146,7 +145,6 @@ public class EvidenceController {
             )
     })
     @GetMapping(path = "/{uuid}", produces = MediaTypes.HAL_JSON_VALUE)
-    @PreAuthorize("hasRole('ADMIN')")
     @JsonView(EvidenceDto.EvidenceCompleteView.class)
     public ResponseEntity<EntityModel<EvidenceDto>> getEvidence(
             @Parameter(description = "UUID de la prueba", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
@@ -175,7 +173,6 @@ public class EvidenceController {
             )
     })
     @PatchMapping(path = "/{uuid}", consumes = "application/json-patch+json", produces = MediaTypes.HAL_JSON_VALUE)
-    @PreAuthorize("hasRole('ADMIN')")
     @JsonView(EvidenceDto.EvidenceCompleteView.class)
     public ResponseEntity<EntityModel<EvidenceDto>> reviewEvidence(
             @AuthenticationPrincipal Jwt principal,
@@ -220,7 +217,6 @@ public class EvidenceController {
             )
     })
     @DeleteMapping("/{uuid}")
-    @PostAuthorize("@userAuthorization.authorizeEvidenceDelete(authentication.principal, #uuid)")
     public ResponseEntity<Void> deleteEvidence(
             @Parameter(description = "UUID de la prueba", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
             @PathVariable UUID uuid) throws EvidenceNotFoundException, EvidenceAlreadyReviewedException {

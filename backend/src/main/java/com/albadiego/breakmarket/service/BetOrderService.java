@@ -18,6 +18,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.security.access.prepost.PostAuthorize;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,6 +33,7 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
+@PreAuthorize("isAuthenticated()")
 public class BetOrderService {
     private final BetRepository betRepository;
     private final UserRepository userRepository;
@@ -38,7 +41,7 @@ public class BetOrderService {
     private final BetTicketRepository ticketRepository;
     private final BetOrderRepository betOrderRepository;
 
-
+    @PostAuthorize("@userAuthorization.authorize(authentication.principal, returnObject.userUUID)")
     public BetOrderDto findById(UUID betUUID, UUID orderUUID) throws BetNotFoundException, BetOrderNotFoundException {
         // Comprobar que existe la apuesta a la que pertenece el pedido
         boolean existsBet = betRepository.existsById(betUUID);
@@ -50,11 +53,7 @@ public class BetOrderService {
                 .orElseThrow(() -> new BetOrderNotFoundException(orderUUID));
     }
 
-    public List<BetOrderDto> findByUser(UUID userUuid) {
-        requireUser(userUuid);
-        return betOrderRepository.findByUser_Uuid(userUuid).stream().map(BetOrderDto::from).toList();
-    }
-
+    // Solo usuarios autenticados
     public Page<BetOrderDto> findByBet(
             UUID betUuid,
             UUID option,
@@ -86,6 +85,7 @@ public class BetOrderService {
         return results.map(BetOrderDto::from);
     }
 
+    // Solo usuarios autenticados
     @Transactional
     public BetOrderDto create(UUID betUUID, UUID userUUID, CreateBetOrderDto createBetOrderDto) throws BetNotFoundException, UserNotFoundException, BetOptionNotFoundException, BetClosedException {
         // Comprobar que la apuesta existe
@@ -209,7 +209,8 @@ public class BetOrderService {
     }
 
     @Transactional
-    public void delete(UUID betUUID, UUID orderUUID) throws BetNotFoundException, BetOrderNotFoundException, BetOrderAlreadyExecutedException {
+    @PostAuthorize("@userAuthorization.authorize(authentication.principal, returnObject.userUUID)")
+    public BetOrderDto delete(UUID betUUID, UUID orderUUID) throws BetNotFoundException, BetOrderNotFoundException, BetOrderAlreadyExecutedException {
         // Comprobar que existe la apuesta indicada
         Bet bet = betRepository.findById(betUUID)
                 .orElseThrow(() -> new BetNotFoundException(betUUID));
@@ -225,6 +226,9 @@ public class BetOrderService {
 
         // Eliminar el pedido de la base de datos
         betOrderRepository.delete(order);
+
+        // Devuelve el pedido eliminado
+        return BetOrderDto.from(order);
     }
 
     private User requireUser(UUID uuid) {

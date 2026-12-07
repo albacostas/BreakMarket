@@ -22,6 +22,8 @@ import lombok.AllArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.security.access.prepost.PostAuthorize;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
@@ -40,6 +42,7 @@ import java.util.stream.Stream;
 @Service
 @AllArgsConstructor
 @Transactional(readOnly = true)
+@PreAuthorize("isAuthenticated()")
 public class BetService {
 
     private final BetRepository betRepository;
@@ -50,18 +53,14 @@ public class BetService {
     private final JsonMapper mapper;
     private final PatchUtils patchUtils;
 
-    public List<BetDto> findAllOpenBets() {
-        return betRepository.findByState(BetState.ACTIVE.name()).stream()
-                .map(BetDto::from)
-                .toList();
-    }
-
+    @PreAuthorize("permitAll()")
     public BetDto findById(UUID uuid) throws BetNotFoundException {
         return betRepository.findById(uuid)
                 .map(BetDto::from)
                 .orElseThrow(() -> new BetNotFoundException(uuid));
     }
 
+    // Solo disponible para usuarios autenticados
     @Transactional
     public BetDto createBet(CreateBetDto dto, UUID creatorUuid) throws UserNotFoundException, CoupleNotFoundException, BetOptionsNotSpecifiedException {
         User creator = userRepository.findById(creatorUuid)
@@ -171,6 +170,7 @@ public class BetService {
         return BetDto.from(saved);
     }
 
+    @PreAuthorize("permitAll()")
     public List<BetOptionDto> findOptionsByBet(UUID betUuid) throws BetNotFoundException {
         // Buscar la apuesta dentro de la base de datos por UUID
         Bet bet = betRepository.findById(betUuid).orElseThrow(() -> new BetNotFoundException(betUuid));
@@ -183,6 +183,7 @@ public class BetService {
     }
 
     @Transactional
+    @PostAuthorize("@userAuthorization.authorize(authentication.principal, returnObject.creatorUuid)")
     public BetDto updateBet(UUID creatorUUID, UUID uuid, List<Map<String, Object>> changes) throws BetNotFoundException, UnsupportedPatchPathException, InvalidEnumStateException, BetClosedException, UserIsNotResourceCreator {
         // Buscar la apuesta dentro de la base de datos por UUID
         Bet bet = betRepository.findById(uuid).orElseThrow(() -> new BetNotFoundException(uuid));
@@ -234,6 +235,7 @@ public class BetService {
         return BetDto.from(betRepository.save(bet));
     }
 
+    @PreAuthorize("permitAll()")
     public Page<BetDto> filterBets(
             UUID coupleId,
             List<UUID> personId,

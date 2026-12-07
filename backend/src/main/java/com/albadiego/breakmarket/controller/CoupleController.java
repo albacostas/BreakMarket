@@ -176,7 +176,6 @@ public class CoupleController {
             )
     })
     @PatchMapping(path = "/{uuid}", consumes = "application/json-patch+json", produces = MediaTypes.HAL_JSON_VALUE)
-    @PreAuthorize("hasRole('ADMIN')")
     @JsonView(CoupleDto.CoupleCompleteView.class)
     public ResponseEntity<EntityModel<CoupleDto>> updateCoupleStatus(
             @Parameter(description = "UUID de la pareja", example = "123e4567-e89b-12d3-a456-426614174000", required = true)

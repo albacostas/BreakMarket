@@ -9,6 +9,7 @@ import com.albadiego.breakmarket.repository.BetOptionRepository;
 import com.albadiego.breakmarket.repository.BetRepository;
 import com.albadiego.breakmarket.repository.BetTicketRepository;
 import com.albadiego.breakmarket.utils.enums.BetOptionStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,6 +19,7 @@ import java.util.UUID;
 
 @Service
 @Transactional(readOnly = true)
+@PreAuthorize("isAuthenticated()")
 public class BetOptionService {
 
     private final BetOptionRepository optionRepository;
@@ -31,11 +33,7 @@ public class BetOptionService {
         this.ticketRepository = ticketRepository;
     }
 
-    public List<BetOption> findByBet(UUID betUuid) {
-        requireBet(betUuid);
-        return optionRepository.findByBetUuid(betUuid);
-    }
-
+    @PreAuthorize("permitAll()")
     public BetOptionDto findById(UUID betUuid, UUID optionUuid) throws BetNotFoundException, BetOptionNotFoundException {
         // Comprobar que existe la apuesta
         boolean betExists = betRepository.existsById(betUuid);
@@ -46,30 +44,5 @@ public class BetOptionService {
 
         return optionRepository.findById(optionUuid).map(BetOptionDto::from)
                 .orElseThrow(() -> new BetOptionNotFoundException(optionUuid));
-    }
-
-    @Transactional
-    public BetOptionDto updateRate(UUID uuid, BigDecimal currentRate) throws BetOptionNotFoundException {
-        if (currentRate == null || currentRate.signum() <= 0) {
-            throw new IllegalArgumentException("Rate must be positive");
-        }
-        BetOption option = optionRepository.findById(uuid)
-                .orElseThrow(() -> new BetOptionNotFoundException(uuid));
-
-        option.setCurrentRate(currentRate);
-        return BetOptionDto.from(optionRepository.save(option));
-    }
-
-    @Transactional
-    public void delete(UUID uuid) throws BetOptionNotFoundException {
-        BetOption option = optionRepository.findById(uuid)
-                .orElseThrow(() -> new BetOptionNotFoundException(uuid));
-
-        optionRepository.delete(option);
-    }
-
-    private Bet requireBet(UUID uuid) {
-        return betRepository.findById(uuid)
-                .orElseThrow(() -> new BetNotFoundException(uuid));
     }
 }

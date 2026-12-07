@@ -76,7 +76,6 @@ public class BetController {
             )
     })
     @GetMapping(produces = MediaTypes.HAL_JSON_VALUE)
-    @PreAuthorize("permitAll()")
     @JsonView(BetDto.BetDtoSummaryView.class)
     public ResponseEntity<PagedModel<BetDto>> getBets(
             @Parameter(description = "UUID de la pareja involucrada en la apuesta", example = "123e4567-e89b-12d3-a456-426614174000", required = false)
@@ -158,7 +157,6 @@ public class BetController {
             )
     })
     @GetMapping(path = "/{uuid}", produces = MediaTypes.HAL_JSON_VALUE)
-    @PreAuthorize("permitAll()")
     @JsonView(BetDto.BetDtoCompleteView.class)
     public ResponseEntity<EntityModel<BetDto>> getBetById(
             @Parameter(description = "UUID de la apuesta", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
@@ -272,7 +270,6 @@ public class BetController {
             )
     })
     @GetMapping(path = "/{betUuid}/options", produces = MediaTypes.HAL_JSON_VALUE)
-    @PreAuthorize("permitAll()")
     @JsonView(BetOptionDto.BetOptionSummaryView.class)
     public ResponseEntity<CollectionModel<BetOptionDto>> getBetOptions(
             @Parameter(description = "UUID de la apuesta", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
@@ -411,7 +408,6 @@ public class BetController {
             )
     })
     @GetMapping("/{betUuid}/options/{optionUuid}")
-    @PreAuthorize("permitAll()")
     @JsonView(BetOptionDto.BetOptionCompleteView.class)
     public ResponseEntity<EntityModel<BetOptionDto>> getBetOption(
             @Parameter(description = "UUID de la apuesta", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
@@ -444,7 +440,6 @@ public class BetController {
             )
     })
     @GetMapping(path = "/{betUuid}/tickets", produces = MediaTypes.HAL_JSON_VALUE)
-    @PreAuthorize("hasRole('ADMIN')")
     @JsonView(BetTicketDto.BetTicketSummaryView.class)
     public ResponseEntity<PagedModel<BetTicketDto>> getBetTickets(
             @Parameter(description = "UUID de la apuesta", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
@@ -511,7 +506,6 @@ public class BetController {
             )
     })
     @GetMapping(path = "/{betUuid}/tickets/{ticketUuid}", produces = MediaTypes.HAL_JSON_VALUE)
-    @PostAuthorize("@userAuthorization.authorize(authentication.principal, returnObject.body.content.userUuid)")
     @JsonView(BetTicketDto.BetTicketCompleteView.class)
     public ResponseEntity<EntityModel<BetTicketDto>> getBetTicket(
             @Parameter(description = "UUID de la apuesta", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
@@ -649,7 +643,6 @@ public class BetController {
             )
     })
     @GetMapping(path = "/{betUuid}/orders/{orderUUID}", produces = MediaTypes.HAL_JSON_VALUE)
-    @PostAuthorize("@userAuthorization.authorize(authentication.principal, returnObject.body.content.userUUID)")
     @JsonView(BetOrderDto.BetOrderCompleteView.class)
     public ResponseEntity<EntityModel<BetOrderDto>> getBetOrders(
             @Parameter(description = "UUID de la apuesta", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
