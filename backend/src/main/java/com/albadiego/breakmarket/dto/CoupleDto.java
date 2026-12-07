@@ -1,5 +1,7 @@
 package com.albadiego.breakmarket.dto;
 
+import com.albadiego.breakmarket.model.Couple;
+import com.albadiego.breakmarket.model.Person;
 import com.albadiego.breakmarket.utils.enums.CoupleState;
 import com.fasterxml.jackson.annotation.JsonView;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
@@ -8,6 +10,8 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 
@@ -22,9 +26,9 @@ public record CoupleDto (
         CoupleState status,
         @JsonView(CoupleCompleteView.class)
         @NotNull
-        Instant startDate,
+        LocalDate startDate,
         @JsonView(CoupleCompleteView.class)
-        Instant endDate,
+        LocalDate endDate,
         @JsonView(CoupleSummaryView.class)
         @NotNull
         @NotEmpty
@@ -33,4 +37,19 @@ public record CoupleDto (
 ){
         public interface CoupleSummaryView {}
         public interface CoupleCompleteView extends CoupleSummaryView {}
+
+        // Método auxiliar para convertir los objetos del modelo a DTO
+        public static CoupleDto from(Couple couple) {
+                List<Person> coupleMembers = List.of(couple.getPersonA(), couple.getPersonB());
+
+                return new CoupleDto(
+                        couple.getUuid(),
+                        couple.getStatus(),
+                        couple.getStartDate(),
+                        couple.getEndDate(),
+                        coupleMembers.stream().map( member ->
+                                new PersonDto(member.getUuid(), member.getFullName())
+                        ).toList()
+                );
+        }
 }

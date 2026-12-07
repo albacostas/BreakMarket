@@ -15,12 +15,15 @@ import com.albadiego.breakmarket.utils.specifications.CoupleSpecification;
 import com.albadiego.breakmarket.utils.specifications.TicketSpecification;
 import lombok.AllArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -36,55 +39,54 @@ public class CoupleService {
     private final ObjectMapper mapper;
     private final PatchUtils patchUtils;
 
-    public List<CoupleDto> findCouples(
-            String firstMember,
-            String secondMember
+    public Page<CoupleDto> findCouples(
+            List<UUID> members,
+            List<String> names,
+            String status,
+            PageRequest page
     ) {
         // Crear una Specification que combine los parámetros que no sean nulos de todos los posibles
-        Specification<Couple> firstMemberFilter = CoupleSpecification.coupleMemberEquals(firstMember);
-        Specification<Couple> secondMemberFilter = CoupleSpecification.coupleMemberEquals(secondMember);
+        Specification<Couple> memberFilter = CoupleSpecification.coupleMemberEquals(members);
+        Specification<Couple> nameFilter = CoupleSpecification.coupleNameEquals(names);
+        Specification<Couple> statusFilter = CoupleSpecification.coupleStatusEquals(status);
 
-        // TODO - Añadir el filtro de la fecha
 
-        Specification<Couple> specification = Specification.where(firstMemberFilter).and(secondMemberFilter);
+        Specification<Couple> specification = Specification.where(memberFilter)
+                .and(nameFilter)
+                .and(statusFilter);
 
-        List<Couple> results =  coupleRepository.findAll(specification);
+        Page<Couple> results =  coupleRepository.findAll(specification, page);
 
         // Devolver los resultados como DTO
-        return results
-                .stream()
-                .map(this::toDto)
-                .toList();
+        return results.map(CoupleDto::from);
     }
 
     public CoupleDto findCoupleByUuid(UUID uuid) throws CoupleNotFoundException {
         return coupleRepository
                 .findById(uuid)
-                .map(this::toDto)
+                .map(CoupleDto::from)
                 .orElseThrow( () -> new CoupleNotFoundException(uuid) );
     }
 
     @Transactional
     public CoupleDto insertCouple(CreateCoupleDto couple) throws PersonNotFoundException, CoupleAlreadyExistsException, InvalidCoupleSizeException {
-        // Comprobar que la pareja está formada por dos integrantes
-        if(couple.members().size() != 2) {
-            throw new InvalidCoupleSizeException(couple.members());
-        }
+        // Obtener únicamente los miembros diferentes de la pareja
+        List<UUID> members = couple.members().stream().distinct().toList();
 
-        // La pareja debe estar formada por dos personas distintas
-        if(couple.members().get(0).equals(couple.members().get(1))) {
-            throw new IllegalArgumentException("Los dos miembros de la pareja deben ser distintos");
+        // Comprobar que la pareja está formada por dos integrantes
+        if(members.size() != 2) {
+            throw new InvalidCoupleSizeException(members);
         }
 
         // Buscar las Personas integrantes de la pareja
-        Person personA = personRepository.findById(couple.members().get(0))
-                .orElseThrow( () -> new PersonNotFoundException(couple.members().get(0)));
-        Person personB = personRepository.findById(couple.members().get(1))
-                .orElseThrow( () -> new PersonNotFoundException(couple.members().get(1)));
+        Person personA = personRepository.findById(members.get(0))
+                .orElseThrow( () -> new PersonNotFoundException(members.get(0)));
+        Person personB = personRepository.findById(members.get(1))
+                .orElseThrow( () -> new PersonNotFoundException(members.get(1)));
 
         // Crear el objeto Couple a partir de los parámetros
         Couple newCouple = new Couple();
-        newCouple.setStatus(Enum.valueOf(CoupleState.class, couple.status()));      // No hace falta realizar la comprobación porque solo se reciben valores válidos
+        newCouple.setStatus(couple.status());      // No hace falta realizar la comprobación porque solo se reciben valores válidos
         newCouple.setStartDate(couple.startDate());
         newCouple.setPersonA(personA);
         newCouple.setPersonB(personB);
@@ -101,19 +103,20 @@ public class CoupleService {
             Couple createdCouple = coupleRepository.save(newCouple);
 
             // Devolver el nuevo usuario convertido a DTO
-            return toDto(createdCouple);
+            return CoupleDto.from(createdCouple);
         }
     }
 
     @Transactional
-    public CoupleDto updateCouple(UUID uuid, List<Map<String, Object>> changes) throws CoupleNotFoundException, UnsupportedPatchPathException, InvalidEnumStateException {
+    public CoupleDto updateCouple(UUID uuid, List<Map<String, Object>> changes) throws CoupleNotFoundException, UnsupportedPatchPathException, InvalidEnumStateException, InvalidDateException {
         // Buscar la pareja en la base de datos
         Couple couple = coupleRepository.findById(uuid).orElseThrow( () -> new CoupleNotFoundException(uuid) );
 
         // Comprobar que no haya ninguna operación que no sea válida
-        List<String> validPaths = List.of("/status");
+        List<String> validPaths = List.of("/status", "/endDate", "/startDate");
         List<String> invalidPaths = JsonPatchValidation.validatePaths(validPaths, changes);
         List<List<String>> invalidStates = JsonPatchValidation.validateState(changes, CoupleState.class, "/status");
+        List<List<String>> invalidDates = JsonPatchValidation.validateDates(changes, List.of("/startDate", "/endDate"));
 
         // Si hay algún invalid path, lanzar una excepción
         if(!invalidPaths.isEmpty()){
@@ -125,8 +128,13 @@ public class CoupleService {
             throw new InvalidEnumStateException(invalidStates, Stream.of(CoupleState.values()).map(CoupleState::name).toList());
         }
 
+        // Si hay alguna fecha inválida, lanzar una excepción
+        if(!invalidDates.isEmpty()){
+            throw new InvalidDateException(invalidDates);
+        }
+
         // Convertir la pareja a su DTO, ya que solo los campos del DTO se pueden modificar
-        CoupleDto coupleDto = toDto(couple);
+        CoupleDto coupleDto = CoupleDto.from(couple);
 
         // Aplicar todos los cambios pasados por JSON Patch
         JsonNode node = mapper.convertValue(coupleDto, JsonNode.class);
@@ -137,22 +145,10 @@ public class CoupleService {
 
         // Aplicar los cambios del DTO a la pareja de la BD. Solo puede cambiar el status
         couple.setStatus(updatedDto.status());
+        couple.setStartDate(updatedDto.startDate());
+        couple.setEndDate(updatedDto.endDate());
 
         // Actualizar el valor de la pareja en la BD
-        return toDto(coupleRepository.save(couple));
-    }
-
-    private CoupleDto toDto(Couple couple) {
-        List<Person> coupleMembers = List.of(couple.getPersonA(), couple.getPersonB());
-
-        return new CoupleDto(
-                couple.getUuid(),
-                couple.getStatus(),
-                couple.getStartDate(),
-                couple.getEndDate(),
-                coupleMembers.stream().map( member ->
-                        new PersonDto(member.getUuid(), member.getFullName())
-                ).toList()
-        );
+        return CoupleDto.from(coupleRepository.save(couple));
     }
 }

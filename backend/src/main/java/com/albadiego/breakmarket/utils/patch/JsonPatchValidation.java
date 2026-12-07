@@ -5,6 +5,8 @@ import com.albadiego.breakmarket.exceptions.UnsupportedPatchPathException;
 import com.albadiego.breakmarket.utils.enums.BetState;
 import com.albadiego.breakmarket.utils.enums.CoupleState;
 
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -62,5 +64,28 @@ public class JsonPatchValidation {
         }
 
         return invalidStates;
+    }
+
+    public static <T extends Enum<T>> List<List<String>> validateDates(List<Map<String, Object>> changes, List<String> fields) {
+        List<List<String>> invalidDates = new ArrayList<>();
+
+        for(Map<String, Object> change: changes){
+            // Obtener el valor
+            String value = change.get("value").toString();
+            String path = change.get("path").toString();
+
+            // Comprobar si el campo es de la fecha a validar
+            if(fields.contains(path)){
+                // Comprobar si el estado es válido
+                try {
+                    LocalDate localDate = LocalDate.parse(value);
+                } catch (DateTimeParseException e) {
+                    // Si no es válido, añadirlo a la lista
+                    invalidDates.add(List.of(path, value));
+                }
+            }
+        }
+
+        return invalidDates;
     }
 }

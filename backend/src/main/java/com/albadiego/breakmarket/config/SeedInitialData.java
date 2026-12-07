@@ -22,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 
 @Component
@@ -80,7 +81,7 @@ public class SeedInitialData implements CommandLineRunner {
 
             Couple couple = new Couple();
             couple.setStatus(CoupleState.RELATIONSHIP);
-            couple.setStartDate(Instant.now());
+            couple.setStartDate(Instant.now().atZone(ZoneId.of("Europe/Madrid")).toLocalDate());
             couple.setPersonA(personA);
             couple.setPersonB(personB);
             couple = coupleRepository.save(couple);
