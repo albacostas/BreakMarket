@@ -8,6 +8,8 @@ import com.albadiego.breakmarket.security.Auth0Claims;
 import com.albadiego.breakmarket.utils.enums.UserRole;
 import com.albadiego.breakmarket.utils.patch.JsonPatchValidation;
 import com.albadiego.breakmarket.utils.specifications.UserSpecification;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,26 +31,22 @@ public class UserService {
     private final ObjectMapper mapper;
     private final PatchUtils patchUtils;
 
-    public List<UserDto> findAllUsers(String fullName, String username) {
+    public Page<UserDto> findAllUsers(String username, PageRequest page) {
         // Crear el filtro de personas por nombre
-        Specification<User> fullNameFilter = UserSpecification.userNameEquals(fullName);
         Specification<User> usernameFilter = UserSpecification.userUsernameEquals(username);
 
-        Specification<User> specification = Specification.where(fullNameFilter).and(usernameFilter);
+        Specification<User> specification = Specification.where(usernameFilter);
 
-        List<User> results = userRepository.findAll(specification);
+        Page<User> results = userRepository.findAll(specification, page);
 
         // Devolver los resultados como DTO
-        return results
-                .stream()
-                .map(this::toDto)
-                .toList();
+        return results.map(UserDto::from);
     }
 
     public UserDto findUserByUuid(UUID uuid) throws UserNotFoundException {
         return userRepository
                 .findById(uuid)
-                .map(this::toDto)
+                .map(UserDto::from)
                 .orElseThrow( () -> new UserNotFoundException(uuid) );
     }
 
@@ -56,7 +54,7 @@ public class UserService {
         String email = Auth0Claims.requireVerifiedEmail(principal);
         String sub = principal.getSubject();
         return userRepository.findByEmailIgnoreCase(email)
-                .map(this::toDto)
+                .map(UserDto::from)
                 .orElseGet(() -> syncOAuthUser(
                         sub,
                         email,
@@ -92,7 +90,7 @@ public class UserService {
         user.setFullName(name == null || name.isBlank() ? normalizedEmail : name.trim());
         user.setUsername(uniqueUsername(preferredUsername, normalizedEmail, user.getUuid()));
         user.setRole(role);
-        return toDto(userRepository.save(user));
+        return UserDto.from(userRepository.save(user));
     }
 
     private String uniqueUsername(String preferredUsername, String email, UUID currentUserUuid) {
@@ -132,7 +130,7 @@ public class UserService {
         }
 
         // Convertir el usuario a su DTO
-        UserDto userDto = toDto(user);
+        UserDto userDto = UserDto.from(user);
 
         // Aplicar todos los cambios pasados por JSON Patch
         JsonNode patched = patchUtils.applyPatch(mapper.convertValue(userDto, JsonNode.class), changes);
@@ -143,17 +141,7 @@ public class UserService {
         user.setFullName(updated.getFullName());
 
         // Actualizar el valor del usuario en la BD
-        return toDto(userRepository.save(user));
-    }
-
-    private UserDto toDto(User user) {
-        return new UserDto(
-                user.getUuid(),
-                user.getUsername(),
-                user.getFullName(),
-                user.getEmail(),
-                user.getCoins(),
-                user.getRole()
-        );
+        return UserDto.from(userRepository.save(user));
     }
 }
+
