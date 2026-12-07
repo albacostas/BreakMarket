@@ -54,9 +54,11 @@ public class UserService {
 
     public UserDto currentUser(Jwt principal) {
         String email = Auth0Claims.requireVerifiedEmail(principal);
+        String sub = principal.getSubject();
         return userRepository.findByEmailIgnoreCase(email)
                 .map(this::toDto)
                 .orElseGet(() -> syncOAuthUser(
+                        sub,
                         email,
                         principal.getClaimAsString("https://breakmarket-api/name"),
                         principal.getClaimAsString("https://breakmarket-api/nickname"),
@@ -64,7 +66,11 @@ public class UserService {
     }
 
     @Transactional
-    public UserDto syncOAuthUser(String email, String name, String preferredUsername, UserRole role) {
+    public UserDto syncOAuthUser(String sub, String email, String name, String preferredUsername, UserRole role) {
+        if (sub == null || sub.isBlank()) {
+            throw new IllegalArgumentException("The OAuth provider did not return an valid subject claim");
+        }
+
         if (email == null || email.isBlank()) {
             throw new IllegalArgumentException("The OAuth provider did not return an email address");
         }
@@ -79,9 +85,10 @@ public class UserService {
             throw new IllegalArgumentException("A valid Auth0 role is required");
         }
 
-        User user = userRepository.findByEmailIgnoreCase(normalizedEmail)
+        User user = userRepository.findBySub(sub)
                 .orElseGet(User::new);
         user.setEmail(normalizedEmail);
+        user.setSub(sub);
         user.setFullName(name == null || name.isBlank() ? normalizedEmail : name.trim());
         user.setUsername(uniqueUsername(preferredUsername, normalizedEmail, user.getUuid()));
         user.setRole(role);

@@ -20,6 +20,7 @@ public class AuthController {
     public UserDto me(@AuthenticationPrincipal Jwt principal) {
         Auth0Claims.requireSubject(principal);
         return userService.syncOAuthUser(
+                principal.getSubject(),
                 Auth0Claims.requireVerifiedEmail(principal),
                 principal.getClaimAsString("https://breakmarket-api/name"),
                 principal.getClaimAsString("https://breakmarket-api/nickname"),

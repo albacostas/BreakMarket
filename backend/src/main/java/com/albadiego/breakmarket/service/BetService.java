@@ -13,10 +13,7 @@ import com.albadiego.breakmarket.repository.BetTicketRepository;
 import com.albadiego.breakmarket.repository.CoupleRepository;
 import com.albadiego.breakmarket.repository.PersonRepository;
 import com.albadiego.breakmarket.repository.UserRepository;
-import com.albadiego.breakmarket.utils.enums.BetState;
-import com.albadiego.breakmarket.utils.enums.BetType;
-import com.albadiego.breakmarket.utils.enums.CoupleState;
-import com.albadiego.breakmarket.utils.enums.TicketState;
+import com.albadiego.breakmarket.utils.enums.*;
 import com.albadiego.breakmarket.utils.patch.JsonPatch;
 import com.albadiego.breakmarket.utils.patch.JsonPatchOperation;
 import com.albadiego.breakmarket.utils.patch.JsonPatchValidation;
@@ -117,6 +114,7 @@ public class BetService {
                 betOption.setDescription(date.format(DateTimeFormatter.ofPattern("yyyy-MM-dd")));
                 betOption.setCurrentRate(BigDecimal.valueOf(numberOfOptions));
                 betOption.setTotalPool(1);
+                betOption.setStatus(BetOptionStatus.PENDING);
 
                 // Añadir la opción a la lista
                 betOptionList.add(betOption);
@@ -140,6 +138,7 @@ public class BetService {
                 betOption.setDescription(person);
                 betOption.setCurrentRate(BigDecimal.valueOf(numberOfOptions));
                 betOption.setTotalPool(1);
+                betOption.setStatus(BetOptionStatus.PENDING);
 
                 // Añadir la opción a la lista
                 betOptionList.add(betOption);
@@ -154,6 +153,7 @@ public class BetService {
             betOptionYes.setDescription("Sí");
             betOptionYes.setCurrentRate(BigDecimal.valueOf(2));
             betOptionYes.setTotalPool(1);
+            betOptionYes.setStatus(BetOptionStatus.PENDING);
 
             // Crear la opción para NO
             BetOption betOptionNo = new BetOption();
@@ -161,6 +161,7 @@ public class BetService {
             betOptionNo.setDescription("No");
             betOptionNo.setCurrentRate(BigDecimal.valueOf(2));
             betOptionNo.setTotalPool(1);
+            betOptionNo.setStatus(BetOptionStatus.PENDING);
 
             bet.setBetOptions(List.of(betOptionYes, betOptionNo));
         }

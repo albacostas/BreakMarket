@@ -60,6 +60,7 @@ public class SeedInitialData implements CommandLineRunner {
                 .orElseGet(() -> {
                     User user = new User();
                     user.setUsername("admin");
+                    user.setSub("1");
                     //user.setPassword("admin");
                     user.setFullName("Administrador");
                     user.setEmail("admin@breakmarket.com");
@@ -129,6 +130,7 @@ public class SeedInitialData implements CommandLineRunner {
                     .orElseGet(() -> {
                         User user = new User();
                         user.setUsername("tester");
+                        user.setSub("2");
                         //user.setPassword("tester");
                         user.setFullName("Usuario de pruebas");
                         user.setEmail("tester@breakmarket.com");

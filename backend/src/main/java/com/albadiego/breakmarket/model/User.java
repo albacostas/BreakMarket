@@ -26,6 +26,8 @@ public class User {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID uuid;
     @Column(nullable = false, unique = true)
+    private String sub;     // Identificador único de OAuth
+    @Column(nullable = false, unique = true)
     private String username;
     @Column(nullable = false)
     private String fullName;

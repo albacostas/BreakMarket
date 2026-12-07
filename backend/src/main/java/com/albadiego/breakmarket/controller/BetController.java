@@ -2,7 +2,6 @@ package com.albadiego.breakmarket.controller;
 
 import com.albadiego.breakmarket.dto.*;
 import com.albadiego.breakmarket.exceptions.*;
-import com.albadiego.breakmarket.model.BetTicket;
 import com.albadiego.breakmarket.service.BetOptionService;
 import com.albadiego.breakmarket.service.BetService;
 import com.albadiego.breakmarket.service.BetTicketService;
@@ -445,6 +444,7 @@ public class BetController {
             )
     })
     @GetMapping(path = "/{betUuid}/tickets", produces = MediaTypes.HAL_JSON_VALUE)
+    @PreAuthorize("hasRole('ADMIN')")
     @JsonView(BetTicketDto.BetTicketSummaryView.class)
     public ResponseEntity<PagedModel<BetTicketDto>> getBetTickets(
             @Parameter(description = "UUID de la apuesta", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
@@ -511,6 +511,7 @@ public class BetController {
             )
     })
     @GetMapping("/{betUuid}/tickets/{ticketUuid}")
+    @PostAuthorize("@userAuthorization.authorize(authentication.principal, returnObject.body.content.userUuid)")
     @JsonView(BetTicketDto.BetTicketCompleteView.class)
     public ResponseEntity<EntityModel<BetTicketDto>> getBetTicket(
             @Parameter(description = "UUID de la apuesta", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
