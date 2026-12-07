@@ -10,6 +10,8 @@ import com.albadiego.breakmarket.utils.specifications.EvidenceSpecification;
 import com.albadiego.breakmarket.utils.specifications.PeopleSpecification;
 import lombok.AllArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,19 +27,16 @@ public class PersonService {
     private final PersonRepository personRepository;
     private final ObjectMapper mapper;
 
-    public List<PersonDto> findAllPeople(String fullName) {
+    public Page<PersonDto> findAllPeople(String fullName, PageRequest page) {
         // Crear el filtro de personas por nombre
         Specification<Person> fullNameFilter = PeopleSpecification.personNameEquals(fullName);
 
         Specification<Person> specification = Specification.where(fullNameFilter);
 
-        List<Person> results =  personRepository.findAll(specification);
+        Page<Person> results =  personRepository.findAll(specification, page);
 
         // Devolver los resultados como DTO
-        return results
-                .stream()
-                .map(this::toDto)
-                .toList();
+        return results.map(this::toDto);
     }
 
     public PersonDto findPersonByUuid(UUID uuid) throws PersonNotFoundException {
