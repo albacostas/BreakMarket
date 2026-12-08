@@ -18,7 +18,11 @@ import com.albadiego.breakmarket.utils.specifications.BetSpecification;
 import com.albadiego.breakmarket.utils.specifications.TicketSpecification;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.security.access.prepost.PostAuthorize;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,6 +37,7 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
+@PreAuthorize("isAuthenticated()")
 public class BetTicketService {
     private final BetRepository betRepository;
     private final UserRepository userRepository;
@@ -40,48 +45,47 @@ public class BetTicketService {
     private final BetTicketRepository ticketRepository;
     private final ApplicationEventPublisher eventPublisher;
 
-    public BetTicketDto findById(UUID uuid) {
-        return ticketRepository.findById(uuid).map(this::toDto)
-                .orElseThrow(() -> new BetTicketNotFoundException(uuid));
-    }
+    @PostAuthorize("@userAuthorization.authorize(authentication.principal, returnObject.userUuid)")
+    public BetTicketDto findById(UUID betUUID, UUID ticketUUID) throws BetNotFoundException, BetTicketNotFoundException {
+        // Comprobar que existe la apuesta especificada
+        betRepository.findById(betUUID)
+                .orElseThrow(() -> new BetNotFoundException(betUUID));
 
-    public List<BetTicket> findByUser(UUID userUuid) {
-        requireUser(userUuid);
-        return ticketRepository.findByUserUuid(userUuid);
+        return ticketRepository.findById(ticketUUID).map(BetTicketDto::from)
+                .orElseThrow(() -> new BetTicketNotFoundException(ticketUUID));
     }
 
     public List<BetTicketDto> findTicketsByUser(UUID userUuid) {
         return ticketRepository.findByUserUuid(userUuid).stream()
-                .map(this::toDto)
+                .map(BetTicketDto::from)
                 .toList();
     }
 
-    public List<BetTicketDto> findByBet(UUID betUuid, LocalDate date, UUID authorID, UUID option) {
+    // Solo usuarios autenticados
+    public Page<BetTicketDto> findByBet(UUID betUuid, UUID option, LocalDate dateStart, LocalDate dateEnd, PageRequest page) throws BetNotFoundException {
         // Obligar a que se especifique un bet UUID
         requireBet(betUuid);
 
         // Crear una Specification que combine los parámetros que no sean nulos de todos los posibles
         Specification<BetTicket> betFilter = TicketSpecification.ticketBetUuidEquals(betUuid);
-        Specification<BetTicket> authorFilter = TicketSpecification.ticketUserUuidEquals(authorID);
         Specification<BetTicket> optionFilter = TicketSpecification.ticketOptionTypeEquals(option);
-        Specification<BetTicket> dateFilter = TicketSpecification.ticketCreatedDateAfterOrEqual(date);
+        Specification<BetTicket> dateFilterStart = TicketSpecification.ticketDateRangeStarts(dateStart);
+        Specification<BetTicket> dateFilterEnd = TicketSpecification.ticketDateRangeEnds(dateEnd);
 
         Specification<BetTicket> specification = Specification.where(betFilter)
-                .and(authorFilter)
                 .and(optionFilter)
-                .and(dateFilter);
+                .and(dateFilterStart)
+                .and(dateFilterEnd);
 
-        List<BetTicket> results =  ticketRepository.findAll(specification);
+        Page<BetTicket> results = ticketRepository.findAll(specification, page);
 
         // Devolver los resultados como DTO
-        return results
-                .stream()
-                .map(this::toDto)
-                .toList();
+        return results.map(BetTicketDto::from);
     }
 
+    // Solo usuarios autenticados
     @Transactional
-    public BetTicketDto create(UUID betUuid, CreateBetTicketDto createBetTicketDto, UUID userUuid) throws BetOptionNotFoundException, BetClosedException, InvalidBetTicketQuantityException, NotEnoughCoinsException {
+    public BetTicketDto create(UUID betUuid, CreateBetTicketDto createBetTicketDto, UUID userUuid) throws BetNotFoundException, BetOptionNotFoundException, BetClosedException, InvalidBetTicketQuantityException, NotEnoughCoinsException {
         // Comprobar que la apuesta existe
         Bet bet = requireBet(betUuid);
 
@@ -109,14 +113,9 @@ public class BetTicketService {
             throw new BetClosedException(bet.getUuid());
         }
 
-        // Comprobar que la cantidad especificada es
-        Integer quantity = createBetTicketDto.quantity();
-        if (quantity == null || quantity <= 0) {
-            throw new InvalidBetTicketQuantityException(quantity);
-        }
-
         // El coste del ticket son las monedas apostadas
-        BigDecimal totalAmount = BigDecimal.valueOf(quantity);
+        Integer quantity = createBetTicketDto.quantity();
+        BigDecimal totalAmount = BigDecimal.valueOf(quantity).multiply(selectedOption.getCurrentRate());
         if (user.getCoins().compareTo(totalAmount) < 0) {
             throw new NotEnoughCoinsException(user.getCoins(), totalAmount);
         }
@@ -139,20 +138,23 @@ public class BetTicketService {
         BetTicket createdTicket = ticketRepository.save(ticket);
 
         // Actualizar el pool de la opción elegida
-        selectedOption.setTotalPool(selectedOption.getTotalPool() + quantity);
+        selectedOption.setTotalPool(selectedOption.getTotalPool().add(totalAmount));
 
         // Obtener el pool total del mercado
-        int totalPool = bet.getBetOptions().stream()
-                .mapToInt(BetOption::getTotalPool)
-                .sum();
+        BigDecimal totalPool = bet.getBetOptions().stream()
+                .map(BetOption::getTotalPool)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        // Recalcular las cuotas decimales: rate = totalPool / pool de la opción (siempre >= 1)
+        // Recalcular las cuotas decimales: rate = pool / totalPool de la opción (siempre >= 0)
         for (BetOption option: bet.getBetOptions()) {
-            BigDecimal rate = option.getTotalPool() <= 0
-                    ? BigDecimal.valueOf(totalPool)
-                    : BigDecimal.valueOf(totalPool)
-                            .divide(BigDecimal.valueOf(option.getTotalPool()), 4, RoundingMode.HALF_UP);
-            option.setCurrentRate(rate.max(BigDecimal.ONE));
+            if(totalPool.compareTo(BigDecimal.ZERO) == 0) {
+                option.setCurrentRate(BigDecimal.ZERO);
+            }
+            else{
+                BigDecimal rate = option.getTotalPool()
+                        .divide(totalPool, 4, RoundingMode.HALF_UP);
+                option.setCurrentRate(rate.max(BigDecimal.ZERO));
+            }
         }
 
         // Guardar la apuesta modificada
@@ -166,7 +168,7 @@ public class BetTicketService {
         ));
 
         // Devolver el ticket creado
-        return toDto(createdTicket);
+        return BetTicketDto.from(createdTicket);
     }
 
     @Transactional
@@ -190,7 +192,7 @@ public class BetTicketService {
 
         // Idempotencia: un ticket ya resuelto no se vuelve a pagar
         if (ticket.getState() != TicketState.PENDING) {
-            return toDto(ticket);
+            return BetTicketDto.from(ticket);
         }
 
         if (targetState == TicketState.REDEEMED) {
@@ -204,7 +206,7 @@ public class BetTicketService {
 
         ticket.setState(targetState);
         ticket.setResolvedDate(Instant.now());
-        return toDto(ticketRepository.save(ticket));
+        return BetTicketDto.from(ticketRepository.save(ticket));
     }
 
     private User requireUser(UUID uuid) {
@@ -215,19 +217,5 @@ public class BetTicketService {
     private Bet requireBet(UUID uuid) {
         return betRepository.findById(uuid)
                 .orElseThrow(() -> new BetNotFoundException(uuid));
-    }
-
-    private BetTicketDto toDto(BetTicket ticket) {
-        return new BetTicketDto(
-                ticket.getUuid(),
-                ticket.getUser().getUuid(),
-                ticket.getBet().getUuid(),
-                ticket.getOption().getUuid(),
-                ticket.getRate(),
-                ticket.getQuantity(),
-                ticket.getState(),
-                ticket.getCreatedDate(),
-                ticket.getResolvedDate()
-        );
     }
 }

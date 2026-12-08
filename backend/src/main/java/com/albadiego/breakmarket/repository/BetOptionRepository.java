@@ -16,6 +16,8 @@ import java.util.UUID;
 public interface BetOptionRepository extends JpaRepository<BetOption, UUID> {
     List<BetOption> findByBetUuid(UUID betUuid);
 
+    BetOption findByBet_UuidAndUuid(UUID betUuid, UUID uuid);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select o from BetOption o where o.uuid = :uuid")
     Optional<BetOption> findByIdForUpdate(@Param("uuid") UUID uuid);

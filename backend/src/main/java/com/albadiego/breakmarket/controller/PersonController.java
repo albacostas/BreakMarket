@@ -5,6 +5,7 @@ import com.albadiego.breakmarket.dto.CreatePersonDto;
 import com.albadiego.breakmarket.dto.PersonDto;
 import com.albadiego.breakmarket.exceptions.*;
 import com.albadiego.breakmarket.service.PersonService;
+import com.fasterxml.jackson.annotation.JsonView;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
@@ -15,11 +16,22 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.hateoas.EntityModel;
+import org.springframework.hateoas.IanaLinkRelations;
+import org.springframework.hateoas.MediaTypes;
+import org.springframework.hateoas.PagedModel;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.UUID;
+
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.linkTo;
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.methodOn;
 
 @RestController
 @RequestMapping("/api/people")
@@ -36,17 +48,54 @@ public class PersonController {
             @ApiResponse(
                     responseCode = "200",
                     description = "Lista de personas obtenida con éxito",
-                    content = @Content(mediaType = "application/json", array = @ArraySchema(
+                    content = @Content(mediaType = "application/hal+json", array = @ArraySchema(
                             schema = @Schema(implementation = PersonDto.class)
                     ))
             )
     })
-    @GetMapping
-    public ResponseEntity<List<PersonDto>> getAllPeople(
+    @GetMapping(produces = MediaTypes.HAL_JSON_VALUE)
+    public ResponseEntity<PagedModel<PersonDto>> getAllPeople(
             @Parameter(description = "Nombre de la persona", example = "Alba", required = false)
-            @RequestParam(required = false) String fullName
+            @RequestParam(required = false) String fullName,
+
+            // Parámetros para paginación
+            @Parameter(description = "Número de página", example = "1", required = false)
+            @RequestParam(required = false, defaultValue = "0") int page,
+            @Parameter(description = "Tamaño de cada página", example = "10", required = false)
+            @RequestParam(required = false, defaultValue = "10") int size,
+            @Parameter(description = "Filtro de ordenación", example = "startDate", required = false)
+            @RequestParam(required = false, defaultValue = "") List<String> sort
     ) {
-        return ResponseEntity.ok(personService.findAllPeople(fullName));
+        // Realizar la consulta al servicio con los filtros
+        Page<PersonDto> people = personService.findAllPeople(
+                fullName,
+                PageRequest.of(
+                        page,
+                        size,
+                        Sort.by(sort.stream().map(key -> key.startsWith("-") ? Sort.Order.desc(key.substring(1)) : Sort.Order.asc(key)).toList())
+                )
+        );
+
+        // Obtener el objeto PagedModel a partir del resultado
+        PagedModel<PersonDto> response = PagedModel.of(
+                people.getContent(),
+                new PagedModel.PageMetadata(people.getSize(), people.getNumber(), people.getTotalElements(), people.getTotalPages())
+        );
+
+        // Añadir información de HATEOAS
+        if(people.hasNext()) {
+            response.add(linkTo(methodOn(PersonController.class).getAllPeople(fullName, page + 1, size, sort)).withRel(IanaLinkRelations.NEXT));
+        }
+        if(people.hasPrevious()) {
+            response.add(linkTo(methodOn(PersonController.class).getAllPeople(fullName, page - 1, size, sort)).withRel(IanaLinkRelations.PREVIOUS));
+
+        }
+        if(people.getTotalPages() > 0) {
+            response.add(linkTo(methodOn(PersonController.class).getAllPeople(fullName, 0, size, sort)).withRel(IanaLinkRelations.FIRST));
+            response.add(linkTo(methodOn(PersonController.class).getAllPeople(fullName, people.getTotalPages() - 1, size, sort)).withRel(IanaLinkRelations.LAST));
+        }
+
+        return ResponseEntity.ok(response);
     }
 
     @Operation(
@@ -57,15 +106,23 @@ public class PersonController {
             @ApiResponse(
                     responseCode = "200",
                     description = "Persona encontrada con éxito",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = PersonDto.class))
+                    content = @Content(mediaType = "application/hal+json", schema = @Schema(implementation = PersonDto.class))
             )
     })
-    @GetMapping("/{uuid}")
-    public ResponseEntity<PersonDto> getPersonDetails(
+    @GetMapping(path = "/{uuid}", produces = MediaTypes.HAL_JSON_VALUE)
+    public ResponseEntity<EntityModel<PersonDto>> getPersonDetails(
             @Parameter(description = "UUID de la persona", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
             @PathVariable UUID uuid
     ) throws PersonNotFoundException {
-        return ResponseEntity.ok(personService.findPersonByUuid(uuid));
+        // Buscar la persona seleccionada
+        PersonDto person = personService.findPersonByUuid(uuid);
+
+        // Obtener el objeto EntityModel a partir del resultado
+        EntityModel<PersonDto> response = EntityModel.of(person);
+
+        // Añadir información de HATEOAS
+
+        return ResponseEntity.ok(response);
     }
 
     @Operation(
@@ -76,14 +133,22 @@ public class PersonController {
             @ApiResponse(
                     responseCode = "201",
                     description = "Persona creada con éxito",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = PersonDto.class))
+                    content = @Content(mediaType = "application/hal+json", schema = @Schema(implementation = PersonDto.class))
             )
     })
-    @PostMapping
-    public ResponseEntity<PersonDto> createPerson(
+    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaTypes.HAL_JSON_VALUE)
+    public ResponseEntity<EntityModel<PersonDto>> createPerson(
             @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Datos para la creación de la persona", required = true)
             @Valid @RequestBody CreatePersonDto newUser
     ) throws PersonAlreadyExistsException {
-        return ResponseEntity.ok(personService.insertPerson(newUser));
+        // Crear la nueva persona
+        PersonDto person = personService.insertPerson(newUser);
+
+        // Obtener el objeto EntityModel a partir de la persona creada
+        EntityModel<PersonDto> response = EntityModel.of(person);
+
+        // Añadir información de HATEOAS
+
+        return ResponseEntity.ok(response);
     }
 }

@@ -8,7 +8,6 @@ import com.albadiego.breakmarket.dto.BetOrderDto;
 import com.albadiego.breakmarket.dto.BetTicketDto;
 import com.albadiego.breakmarket.dto.CreateBetOrderDto;
 import com.albadiego.breakmarket.dto.EvidenceDto;
-import com.albadiego.breakmarket.dto.PublicUserDto;
 import com.albadiego.breakmarket.dto.UserDto;
 import com.albadiego.breakmarket.service.*;
 import com.albadiego.breakmarket.utils.enums.BetOrderStatus;

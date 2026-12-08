@@ -26,6 +26,10 @@ public class Evidence {
     private Bet bet;
 
     @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "option_uuid", nullable = false)
+    private BetOption option;
+
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "author_id", nullable = false)
     private User author;
 

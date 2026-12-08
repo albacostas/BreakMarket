@@ -24,7 +24,7 @@ public class InvalidCoupleSizeException extends ErrorResponseException {
         // Crear el objeto ProblemDetail
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(
                 HttpStatus.UNPROCESSABLE_CONTENT,
-                "Se esperaban 2 pero se han especificado " + members.size() + " miembros de la pareja."
+                "Se esperaban 2 pero se han especificado " + members.size() + " miembros diferentes de la pareja."
         );
 
         // Establecer sus parámetros

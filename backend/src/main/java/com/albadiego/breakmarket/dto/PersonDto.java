@@ -1,5 +1,6 @@
 package com.albadiego.breakmarket.dto;
 
+import com.albadiego.breakmarket.model.Person;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 
@@ -12,4 +13,12 @@ public record PersonDto(
         @NotNull
         @Schema(description = "Nombre completo de la persona", example = "Alba Costas")
         String fullName
-) {}
+) {
+        // Método auxiliar para convertir objetos del modelo a DTO
+        public static PersonDto from(Person person) {
+                return new PersonDto(
+                        person.getUuid(),
+                        person.getFullName()
+                );
+        }
+}

@@ -22,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 
 @Component
@@ -60,6 +61,7 @@ public class SeedInitialData implements CommandLineRunner {
                 .orElseGet(() -> {
                     User user = new User();
                     user.setUsername("admin");
+                    user.setSub("1");
                     //user.setPassword("admin");
                     user.setFullName("Administrador");
                     user.setEmail("admin@breakmarket.com");
@@ -79,7 +81,7 @@ public class SeedInitialData implements CommandLineRunner {
 
             Couple couple = new Couple();
             couple.setStatus(CoupleState.RELATIONSHIP);
-            couple.setStartDate(Instant.now());
+            couple.setStartDate(Instant.now().atZone(ZoneId.of("Europe/Madrid")).toLocalDate());
             couple.setPersonA(personA);
             couple.setPersonB(personB);
             couple = coupleRepository.save(couple);
@@ -108,15 +110,17 @@ public class SeedInitialData implements CommandLineRunner {
             BetOption yes = new BetOption();
             yes.setBet(bet);
             yes.setDescription("Sí");
-            yes.setCurrentRate(BigDecimal.valueOf(2.0));
-            yes.setTotalPool(1);
+            yes.setCurrentRate(BigDecimal.valueOf(0.5));
+            yes.setTotalPool(BigDecimal.ONE);
+            yes.setStatus(BetOptionStatus.PENDING);
             betOptionRepository.save(yes);
 
             BetOption no = new BetOption();
             no.setBet(bet);
             no.setDescription("No");
-            no.setCurrentRate(BigDecimal.valueOf(2.0));
-            no.setTotalPool(1);
+            no.setCurrentRate(BigDecimal.valueOf(0.5));
+            no.setTotalPool(BigDecimal.ONE);
+            no.setStatus(BetOptionStatus.PENDING);
             betOptionRepository.save(no);
         }
 
@@ -127,6 +131,7 @@ public class SeedInitialData implements CommandLineRunner {
                     .orElseGet(() -> {
                         User user = new User();
                         user.setUsername("tester");
+                        user.setSub("2");
                         //user.setPassword("tester");
                         user.setFullName("Usuario de pruebas");
                         user.setEmail("tester@breakmarket.com");
@@ -148,12 +153,15 @@ public class SeedInitialData implements CommandLineRunner {
         }
 
         if (evidenceRepository.findByBetUuid(bet.getUuid()).isEmpty()) {
+            BetOption no = betOptionRepository.findByBetUuid(bet.getUuid()).getFirst();
+
             Evidence evidence = new Evidence();
             evidence.setBet(bet);
             evidence.setAuthor(admin);
             evidence.setComment("Prueba inicial para validar la apuesta.");
             evidence.setSubmittedDate(Instant.now());
             evidence.setState(EvidenceState.PENDING);
+            evidence.setOption(no);
             evidenceRepository.save(evidence);
         }
     }

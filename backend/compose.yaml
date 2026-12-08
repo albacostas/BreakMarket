@@ -1,0 +1,9 @@
+services:
+  sql:
+    image: postgres
+    ports:
+      - "5433:5432"
+    environment:
+      POSTGRES_PASSWORD: "postgres"
+      POSTGRES_USER: "admin"
+      POSTGRES_DB: "db"

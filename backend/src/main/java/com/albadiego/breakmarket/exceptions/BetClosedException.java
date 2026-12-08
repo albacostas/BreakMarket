@@ -24,7 +24,7 @@ public class BetClosedException extends ErrorResponseException {
         // Crear el objeto ProblemDetail
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(
                 HttpStatus.CONFLICT,
-                "La apuesta " + betUUID + " ya se ha cerrado y no acepta más apuestas."
+                "La apuesta " + betUUID + " ya se ha cerrado."
         );
 
         // Establecer sus parámetros

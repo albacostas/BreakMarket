@@ -2,13 +2,13 @@ package com.albadiego.breakmarket.controller;
 
 import com.albadiego.breakmarket.dto.BetOrderDto;
 import com.albadiego.breakmarket.dto.BetTicketDto;
-import com.albadiego.breakmarket.dto.PublicUserDto;
 import com.albadiego.breakmarket.dto.UserDto;
 import com.albadiego.breakmarket.exceptions.*;
 import com.albadiego.breakmarket.service.BetOrderService;
 import com.albadiego.breakmarket.service.BetTicketService;
 import com.albadiego.breakmarket.service.UserService;
 import com.albadiego.breakmarket.utils.enums.UserRole;
+import com.fasterxml.jackson.annotation.JsonView;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
@@ -18,7 +18,13 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.AllArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.hateoas.EntityModel;
+import org.springframework.hateoas.IanaLinkRelations;
+import org.springframework.hateoas.MediaTypes;
+import org.springframework.hateoas.PagedModel;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
@@ -28,8 +34,10 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
+
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.linkTo;
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.methodOn;
 
 @RestController
 @RequestMapping("/api/users")
@@ -47,43 +55,74 @@ public class UserController {
     @ApiResponses(value = {
             @ApiResponse(
                     responseCode = "200",
-                    description = "Página de usuarios obtenida con éxito",
-                    content = @Content(mediaType = "application/json", schema = @Schema(
-                            type = "object",
-                            description = "Objeto Page de Spring: los elementos van en `content`",
-                            example = """
-                                    {
-                                      "content": [
-                                        {
-                                          "uuid": "123e4567-e89b-12d3-a456-426614174000",
-                                          "username": "alba05",
-                                          "fullName": "Alba Costas",
-                                          "coins": 1000,
-                                          "role": "USER"
-                                        }
-                                      ],
-                                      "totalElements": 1,
-                                      "totalPages": 1,
-                                      "size": 20,
-                                      "number": 0,
-                                      "numberOfElements": 1,
-                                      "first": true,
-                                      "last": true,
-                                      "empty": false
-                                    }
-                                    """
+                    description = "Lista de usuarios obtenida con éxito",
+                    content = @Content(mediaType = "application/hal+json", array = @ArraySchema(
+                            schema = @Schema(implementation = UserDto.class)
                     ))
             )
     })
-    @GetMapping
-    public ResponseEntity<Page<PublicUserDto>> getAllUsers(
-            @Parameter(description = "Nombre completo del usuario", example = "Alba Costas", required = false)
-            @RequestParam(required = false) String fullName,
+    @GetMapping(produces = MediaTypes.HAL_JSON_VALUE)
+    @JsonView(UserDto.UserSummaryView.class)
+    public ResponseEntity<PagedModel<UserDto>> getAllUsers(
             @Parameter(description = "Nombre de usuario", example = "alba_costas", required = false)
             @RequestParam(required = false) String username,
-            @PageableDefault(size = 20, sort = "username") Pageable pageable
+
+            // Parámetros para paginación
+            @ParameterObject
+            @PageableDefault(page = 0, size = 10) Pageable pageable
     ) {
-        return ResponseEntity.ok(userService.findAllUsers(fullName, username, pageable));
+        // Buscar la lista de usuarios aplicando los filtros establecidos
+        Page<UserDto> users = userService.findAllUsers(
+                username,
+                pageable
+        );
+
+        // Crear el objeto PagedModel a partir de los resultados
+        PagedModel<UserDto> response = PagedModel.of(
+                users.getContent(),
+                new PagedModel.PageMetadata(users.getSize(), users.getNumber(), users.getTotalElements(), users.getTotalPages())
+
+        );
+
+        // Añadir información de HATEOAS
+        if(users.hasNext()) {
+            response.add(linkTo(methodOn(UserController.class).getAllUsers(
+                    username,
+                    PageRequest.of(
+                        pageable.getPageNumber() + 1,
+                        pageable.getPageSize(),
+                        pageable.getSort()
+                    ))).withRel(IanaLinkRelations.NEXT));
+        }
+        if(users.hasPrevious()) {
+            response.add(linkTo(methodOn(UserController.class).getAllUsers(
+                    username,
+                    PageRequest.of(
+                        pageable.getPageNumber() - 1,
+                        pageable.getPageSize(),
+                        pageable.getSort()
+                    ))).withRel(IanaLinkRelations.PREVIOUS));
+
+        }
+        if(users.getTotalPages() > 0) {
+            response.add(linkTo(methodOn(UserController.class).getAllUsers(
+                    username,
+                    PageRequest.of(
+                        0,
+                        pageable.getPageSize(),
+                        pageable.getSort()
+                    ))).withRel(IanaLinkRelations.FIRST));
+            response.add(linkTo(methodOn(UserController.class).getAllUsers(
+                    username,
+                    PageRequest.of(
+                        users.getTotalPages() - 1,
+                        pageable.getPageSize(),
+                        pageable.getSort()
+                    ))).withRel(IanaLinkRelations.LAST));
+
+        }
+
+        return ResponseEntity.ok(response);
     }
 
     @Operation(
@@ -94,15 +133,24 @@ public class UserController {
             @ApiResponse(
                     responseCode = "200",
                     description = "Usuario encontrado con éxito",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = PublicUserDto.class))
+                    content = @Content(mediaType = "application/hal+json", schema = @Schema(implementation = UserDto.class))
             )
     })
-    @GetMapping("/{uuid}")
-    public ResponseEntity<PublicUserDto> getUserDetails(
+    @GetMapping(path = "/{uuid}", produces = MediaTypes.HAL_JSON_VALUE)
+    @JsonView(UserDto.UserDetailedView.class)
+    public ResponseEntity<EntityModel<UserDto>> getUserDetails(
             @Parameter(description = "UUID del usuario", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
             @PathVariable UUID uuid
     ) throws UserNotFoundException {
-        return ResponseEntity.ok(userService.findUserByUuid(uuid));
+        // Buscar el usuario solicitado
+        UserDto user = userService.findUserByUuid(uuid);
+
+        // Obtener el objeto EntityModel a partir del resultado anterior
+        EntityModel<UserDto> response = EntityModel.of(user);
+
+        // Añadir información de HATEOAS
+
+        return ResponseEntity.ok(response);
     }
 
 

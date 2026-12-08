@@ -37,4 +37,6 @@ public interface BetRepository extends JpaRepository<Bet, UUID>, JpaSpecificatio
     // Devuelve las apuestas en un estado concreto cuya fecha de cierre ya ha pasado
     @NonNull
     List<Bet> findByStateAndEndDateBefore(@NonNull String state, @NonNull Instant endDate);
+
+    boolean existsByUuidAndCreator_Uuid(UUID uuid, UUID creatorUuid);
 }

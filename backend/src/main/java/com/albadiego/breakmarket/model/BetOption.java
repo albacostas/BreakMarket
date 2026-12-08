@@ -1,5 +1,6 @@
 package com.albadiego.breakmarket.model;
 
+import com.albadiego.breakmarket.utils.enums.BetOptionStatus;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -7,6 +8,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
 
 @Entity
@@ -31,5 +33,16 @@ public class BetOption {
     private BigDecimal currentRate;
 
     @Column(nullable = false)
-    private Integer totalPool;
+    private BigDecimal totalPool;
+
+    @Column(nullable = false)
+    @Enumerated(EnumType.STRING)
+    private BetOptionStatus status;
+
+    @OneToMany(
+            mappedBy = "option",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true
+    )
+    private List<Evidence> evidences;
 }

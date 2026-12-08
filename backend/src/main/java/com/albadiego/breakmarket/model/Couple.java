@@ -6,8 +6,10 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.springframework.cglib.core.Local;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -25,9 +27,9 @@ public class Couple {
     @Enumerated(EnumType.STRING)
     private CoupleState status;
     @Column(nullable = true)
-    private Instant startDate;
+    private LocalDate startDate;
     @Column(nullable = true)
-    private Instant endDate;
+    private LocalDate endDate;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "personA_uuid", nullable = false)
