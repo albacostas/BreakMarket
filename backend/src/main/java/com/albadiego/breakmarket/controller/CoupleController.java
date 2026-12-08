@@ -15,9 +15,12 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.hateoas.EntityModel;
 import org.springframework.hateoas.IanaLinkRelations;
 import org.springframework.hateoas.MediaTypes;
@@ -65,23 +68,15 @@ public class CoupleController {
             @RequestParam(required = false) String status,
 
             // Parámetros para paginación
-            @Parameter(description = "Número de página", example = "1", required = false)
-            @RequestParam(required = false, defaultValue = "0") int page,
-            @Parameter(description = "Tamaño de cada página", example = "10", required = false)
-            @RequestParam(required = false, defaultValue = "10") int size,
-            @Parameter(description = "Filtro de ordenación", example = "status", required = false)
-            @RequestParam(required = false, defaultValue = "") List<String> sort
+            @ParameterObject
+            @PageableDefault(page = 0, size = 10) Pageable pageable
     ) {
         // Obtener los resultados de la consulta aplicando los filtros necesarios
         Page<CoupleDto> couples = coupleService.findCouples(
                 member,
                 name,
                 status,
-                PageRequest.of(
-                        page,
-                        size,
-                        Sort.by(sort.stream().map(key -> key.startsWith("-") ? Sort.Order.desc(key.substring(1)) : Sort.Order.asc(key)).toList())
-                )
+                pageable
         );
 
         // Crear el objeto PagedModel a partir de los resultados
@@ -93,19 +88,19 @@ public class CoupleController {
         );
 
         // Añadir información de HATEOAS a la respuesta
-        response.add(linkTo(methodOn(CoupleController.class).getCouples(member, name, status, page, size, sort)).withSelfRel());
-        response.add(linkTo(methodOn(CoupleController.class).getCouples(null, null, null, 0, 10, List.of())).withRel(IanaLinkRelations.COLLECTION));
+        response.add(linkTo(methodOn(CoupleController.class).getCouples(member, name, status, pageable)).withSelfRel());
+        response.add(linkTo(methodOn(CoupleController.class).getCouples(null, null, null, PageRequest.of(0, 10))).withRel(IanaLinkRelations.COLLECTION));
         response.add(linkTo(methodOn(CoupleController.class).createCouple(null)).withRel("create"));
         if(couples.hasNext()) {
-            response.add(linkTo(methodOn(CoupleController.class).getCouples(member, name, status, page + 1, size, sort)).withRel(IanaLinkRelations.NEXT));
+            response.add(linkTo(methodOn(CoupleController.class).getCouples(member, name, status, PageRequest.of(pageable.getPageNumber() + 1, pageable.getPageSize(), pageable.getSort()))).withRel(IanaLinkRelations.NEXT));
         }
         if(couples.hasPrevious()) {
-            response.add(linkTo(methodOn(CoupleController.class).getCouples(member, name, status, page - 1, size, sort)).withRel(IanaLinkRelations.PREVIOUS));
+            response.add(linkTo(methodOn(CoupleController.class).getCouples(member, name, status, PageRequest.of(pageable.getPageNumber() - 1, pageable.getPageSize(), pageable.getSort()))).withRel(IanaLinkRelations.PREVIOUS));
 
         }
         if(couples.getTotalPages() > 0) {
-            response.add(linkTo(methodOn(CoupleController.class).getCouples(member, name, status,0, size, sort)).withRel(IanaLinkRelations.FIRST));
-            response.add(linkTo(methodOn(CoupleController.class).getCouples(member, name, status,couples.getTotalPages() - 1, size, sort)).withRel(IanaLinkRelations.LAST));
+            response.add(linkTo(methodOn(CoupleController.class).getCouples(member, name, status,PageRequest.of(0, pageable.getPageSize(), pageable.getSort()))).withRel(IanaLinkRelations.FIRST));
+            response.add(linkTo(methodOn(CoupleController.class).getCouples(member, name, status,PageRequest.of(couples.getTotalPages() - 1, pageable.getPageSize(), pageable.getSort()))).withRel(IanaLinkRelations.LAST));
         }
 
         return ResponseEntity.ok(response);
@@ -136,8 +131,7 @@ public class CoupleController {
 
         // Añadir información de HATEOAS
         response.add(linkTo(methodOn(CoupleController.class).getCoupleDetails(uuid)).withSelfRel());
-        response.add(linkTo(methodOn(CoupleController.class).getCouples(null, null, null, 0, 10, List.of()))
-                .withRel(IanaLinkRelations.COLLECTION));
+        response.add(linkTo(methodOn(CoupleController.class).getCouples(null, null, null, PageRequest.of(0, 10))).withRel(IanaLinkRelations.COLLECTION));
         response.add(linkTo(methodOn(BetController.class).getBets(uuid, null, null, null, null, null, null, null, PageRequest.of(0, 10))).withRel("bets"));
 
         return ResponseEntity.ok(response);
@@ -168,7 +162,7 @@ public class CoupleController {
 
         // Añadir información de HATEOAS
         response.add(linkTo(methodOn(CoupleController.class).getCoupleDetails(couple.uuid())).withSelfRel());
-        response.add(linkTo(methodOn(CoupleController.class).getCouples(null, null, null, 0, 10, List.of())).withRel(IanaLinkRelations.COLLECTION));
+        response.add(linkTo(methodOn(CoupleController.class).getCouples(null, null, null, PageRequest.of(0, 10))).withRel(IanaLinkRelations.COLLECTION));
 
         return ResponseEntity.created(linkTo(methodOn(CoupleController.class)
                         .getCoupleDetails(couple.uuid())).toUri())
@@ -215,7 +209,7 @@ public class CoupleController {
 
         // Añadir información de HATEOAS
         response.add(linkTo(methodOn(CoupleController.class).getCoupleDetails(uuid)).withSelfRel());
-        response.add(linkTo(methodOn(CoupleController.class).getCouples(null, null, null, 0, 10, List.of())).withRel(IanaLinkRelations.COLLECTION));
+        response.add(linkTo(methodOn(CoupleController.class).getCouples(null, null, null, PageRequest.of(0, 10))).withRel(IanaLinkRelations.COLLECTION));
         return ResponseEntity.ok(response);
     };
 }

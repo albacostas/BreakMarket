@@ -74,10 +74,7 @@ public class BetController {
     @ApiResponses(value = {
             @ApiResponse(
                     responseCode = "200",
-                    description = "Lista de apuestas obtenida con éxito",
-                    content = @Content(mediaType = "application/hal+json", array = @ArraySchema(
-                            schema = @Schema(implementation = BetDto.class)
-                    ))
+                    description = "Lista de apuestas obtenida con éxito"
             )
     })
     @GetMapping(produces = MediaTypes.HAL_JSON_VALUE)
@@ -174,8 +171,7 @@ public class BetController {
     @ApiResponses(value = {
             @ApiResponse(
                     responseCode = "200",
-                    description = "Apuesta encontrada con éxito",
-                    content = @Content(mediaType = "application/hal+json", schema = @Schema(implementation = BetDto.class))
+                    description = "Apuesta encontrada con éxito"
             )
     })
     @GetMapping(path = "/{uuid}", produces = MediaTypes.HAL_JSON_VALUE)
@@ -194,12 +190,10 @@ public class BetController {
         response.add(entityLinks.linkToItemResource(BetDto.class, uuid).withSelfRel());
         response.add(entityLinks.linkToCollectionResource(BetDto.class).withRel(IanaLinkRelations.COLLECTION));
         response.add(linkTo(methodOn(BetController.class).getBetOptions(uuid)).withRel("options"));
-        response.add(linkTo(methodOn(BetController.class).getBetEvidence(uuid, null, null, null, null, 0, 10,
-                List.of())).withRel("evidence"));
-        response.add(linkTo(methodOn(BetController.class).getBetTickets(uuid, null, null, null, 0, 10,
-                List.of())).withRel("tickets"));
-        response.add(linkTo(methodOn(BetController.class).getBetOrders(uuid, null, null, null, null, null,
-                0, 10, List.of())).withRel("orders"));
+        response.add(linkTo(methodOn(BetController.class).getBetEvidence(uuid, null, null, null, null,
+                PageRequest.of(0, 10))).withRel("evidence"));
+        response.add(linkTo(methodOn(BetController.class).getBetTickets(uuid, null, null, null, PageRequest.of(0, 10))).withRel("tickets"));
+        response.add(linkTo(methodOn(BetController.class).getBetOrders(uuid, null, null, null, null, null, PageRequest.of(0, 10))).withRel("orders"));
 
         return ResponseEntity.ok(response);
     }
@@ -211,8 +205,7 @@ public class BetController {
     @ApiResponses(value = {
             @ApiResponse(
                     responseCode = "201",
-                    description = "Apuesta creada con éxito",
-                    content = @Content(mediaType = "application/hal+json", schema = @Schema(implementation = BetDto.class))
+                    description = "Apuesta creada con éxito"
             )
     })
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaTypes.HAL_JSON_VALUE)
@@ -247,8 +240,7 @@ public class BetController {
     @ApiResponses(value = {
             @ApiResponse(
                     responseCode = "200",
-                    description = "Apuesta modificada con éxito",
-                    content = @Content(mediaType = "application/hal+json", schema = @Schema(implementation = BetDto.class))
+                    description = "Apuesta modificada con éxito"
             )
     })
     @PatchMapping(path = "/{uuid}", consumes = "application/json-patch+json", produces =  MediaTypes.HAL_JSON_VALUE)
@@ -297,10 +289,7 @@ public class BetController {
     @ApiResponses(value = {
             @ApiResponse(
                     responseCode = "200",
-                    description = "Opciones encontradas con éxito",
-                    content = @Content(mediaType = "application/hal+json", array = @ArraySchema(
-                            schema = @Schema(implementation = BetOptionDto.class)
-                    ))
+                    description = "Opciones encontradas con éxito"
             )
     })
     @GetMapping(path = "/{betUuid}/options", produces = MediaTypes.HAL_JSON_VALUE)
@@ -332,10 +321,7 @@ public class BetController {
     @ApiResponses(value = {
             @ApiResponse(
                     responseCode = "200",
-                    description = "Pruebas encontradas con éxito",
-                    content = @Content(mediaType = "application/hal+json", array = @ArraySchema(
-                            schema = @Schema(implementation = EvidenceDto.class)
-                    ))
+                    description = "Pruebas encontradas con éxito"
             )
     })
     @GetMapping(path = "/{betUuid}/evidence", produces = MediaTypes.HAL_JSON_VALUE)
@@ -356,12 +342,8 @@ public class BetController {
 
 
             // Parámetros para paginación
-            @Parameter(description = "Número de página", example = "1", required = false)
-            @RequestParam(required = false, defaultValue = "0") int page,
-            @Parameter(description = "Tamaño de cada página", example = "10", required = false)
-            @RequestParam(required = false, defaultValue = "10") int size,
-            @Parameter(description = "Filtro de ordenación", example = "startDate", required = false)
-            @RequestParam(required = false, defaultValue = "") List<String> sort
+            @ParameterObject
+            @PageableDefault(page = 0, size = 10) Pageable pageable
 
     ) throws BetNotFoundException {
         // Obtener los resultados de la búsqueda
@@ -371,11 +353,7 @@ public class BetController {
                 optionUuid,
                 dateStart,
                 dateEnd,
-                PageRequest.of(
-                        page,
-                        size,
-                        Sort.by(sort.stream().map(key -> key.startsWith("-") ? Sort.Order.desc(key.substring(1)) : Sort.Order.asc(key)).toList())
-                )
+                pageable
         );
 
         // Crear el PagedModel a partir de los resultados
@@ -388,20 +366,20 @@ public class BetController {
         );
 
         // Añadir la información de HATEOAS
-        response.add(linkTo(methodOn(BetController.class).getBetEvidence(betUuid, state, optionUuid, dateStart, dateEnd, page, size, sort)).withSelfRel());
+        response.add(linkTo(methodOn(BetController.class).getBetEvidence(betUuid, state, optionUuid, dateStart, dateEnd, pageable)).withSelfRel());
         response.add(linkTo(methodOn(BetController.class).getBetById(betUuid)).withRel("parent"));
         response.add(linkTo(methodOn(BetController.class).submitBetEvidence(null, betUuid, null))
                 .withRel("create"));
         if(evidence.hasNext()) {
-            response.add(linkTo(methodOn(BetController.class).getBetEvidence(betUuid, state, optionUuid, dateStart, dateEnd, page + 1, size, sort)).withRel(IanaLinkRelations.NEXT));
+            response.add(linkTo(methodOn(BetController.class).getBetEvidence(betUuid, state, optionUuid, dateStart, dateEnd, PageRequest.of(pageable.getPageNumber() + 1, pageable.getPageSize(), pageable.getSort()))).withRel(IanaLinkRelations.NEXT));
         }
         if(evidence.hasPrevious()) {
-            response.add(linkTo(methodOn(BetController.class).getBetEvidence(betUuid, state, optionUuid, dateStart, dateEnd,page - 1, size, sort)).withRel(IanaLinkRelations.PREVIOUS));
+            response.add(linkTo(methodOn(BetController.class).getBetEvidence(betUuid, state, optionUuid, dateStart, dateEnd,PageRequest.of(pageable.getPageNumber() -1, pageable.getPageSize(), pageable.getSort()))).withRel(IanaLinkRelations.PREVIOUS));
 
         }
         if(evidence.getTotalPages() > 0) {
-            response.add(linkTo(methodOn(BetController.class).getBetEvidence(betUuid, state, optionUuid, dateStart, dateEnd,0, size, sort)).withRel(IanaLinkRelations.FIRST));
-            response.add(linkTo(methodOn(BetController.class).getBetEvidence(betUuid, state, optionUuid, dateStart, dateEnd,evidence.getTotalPages() - 1, size, sort)).withRel(IanaLinkRelations.LAST));
+            response.add(linkTo(methodOn(BetController.class).getBetEvidence(betUuid, state, optionUuid, dateStart, dateEnd,PageRequest.of(0, pageable.getPageSize(), pageable.getSort()))).withRel(IanaLinkRelations.FIRST));
+            response.add(linkTo(methodOn(BetController.class).getBetEvidence(betUuid, state, optionUuid, dateStart, dateEnd,PageRequest.of(evidence.getTotalPages() - 1, pageable.getPageSize(), pageable.getSort()))).withRel(IanaLinkRelations.LAST));
         }
 
         return ResponseEntity.ok(response);
@@ -414,8 +392,7 @@ public class BetController {
     @ApiResponses(value = {
             @ApiResponse(
                     responseCode = "201",
-                    description = "Pruebas creada con éxito",
-                    content = @Content(mediaType = "application/hal+json", schema = @Schema(implementation = EvidenceDto.class))
+                    description = "Pruebas creada con éxito"
             )
     })
     @PostMapping(path = "/{betUuid}/evidence", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaTypes.HAL_JSON_VALUE)
@@ -436,7 +413,7 @@ public class BetController {
         // Añadir la información de HATEOAS
         response.add(linkTo(methodOn(EvidenceController.class).getEvidence(created.uuid())).withSelfRel());
         response.add(linkTo(methodOn(BetController.class).getBetById(betUuid)).withRel("parent"));
-        response.add(linkTo(methodOn(BetController.class).getBetEvidence(betUuid, null, null, null, null, 0, 10, List.of())).withRel(IanaLinkRelations.COLLECTION));
+        response.add(linkTo(methodOn(BetController.class).getBetEvidence(betUuid, null, null, null, null, PageRequest.of(0, 10))).withRel(IanaLinkRelations.COLLECTION));
 
         return ResponseEntity.created(linkTo(methodOn(EvidenceController.class)
                         .getEvidence(created.uuid())).toUri())
@@ -450,8 +427,7 @@ public class BetController {
     @ApiResponses(value = {
             @ApiResponse(
                     responseCode = "200",
-                    description = "Detalles de la opción obtenidos",
-                    content = @Content(mediaType = "application/hal+json", schema = @Schema(implementation = BetOptionDto.class))
+                    description = "Detalles de la opción obtenidos"
             )
     })
     @GetMapping(path = "/{betUuid}/options/{optionUuid}", produces = MediaTypes.HAL_JSON_VALUE)
@@ -483,10 +459,7 @@ public class BetController {
     @ApiResponses(value = {
             @ApiResponse(
                     responseCode = "200",
-                    description = "Lista obtenida con éxito",
-                    content = @Content(mediaType = "application/hal+json", array = @ArraySchema(
-                            schema = @Schema(implementation = BetTicketDto.class)
-                    ))
+                    description = "Lista obtenida con éxito"
             )
     })
     @GetMapping(path = "/{betUuid}/tickets", produces = MediaTypes.HAL_JSON_VALUE)
@@ -502,12 +475,8 @@ public class BetController {
             @RequestParam(required = false) LocalDate dateEnd,
 
             // Parámetros para paginación
-            @Parameter(description = "Número de página", example = "1", required = false)
-            @RequestParam(required = false, defaultValue = "0") int page,
-            @Parameter(description = "Tamaño de cada página", example = "10", required = false)
-            @RequestParam(required = false, defaultValue = "10") int size,
-            @Parameter(description = "Filtro de ordenación", example = "startDate", required = false)
-            @RequestParam(required = false, defaultValue = "") List<String> sort
+            @ParameterObject
+            @PageableDefault(page = 0, size = 10) Pageable pageable
     ) {
         // Obtener los resultados paginados del service
         Page<BetTicketDto> tickets = betTicketService.findByBet(
@@ -515,11 +484,7 @@ public class BetController {
                 option,
                 dateStart,
                 dateEnd,
-                PageRequest.of(
-                        page,
-                        size,
-                        Sort.by(sort.stream().map(key -> key.startsWith("-") ? Sort.Order.desc(key.substring(1)) : Sort.Order.asc(key)).toList())
-                )
+                pageable
         );
 
         // Crear el PagedModel a partir de los resultados obtenidos
@@ -531,20 +496,20 @@ public class BetController {
         );
 
         // Añadir la información de HATEOAS
-        response.add(linkTo(methodOn(BetController.class).getBetTickets(betUuid, option, dateStart, dateEnd, page, size, sort)).withSelfRel());
+        response.add(linkTo(methodOn(BetController.class).getBetTickets(betUuid, option, dateStart, dateEnd, pageable)).withSelfRel());
         response.add(linkTo(methodOn(BetController.class).getBetById(betUuid)).withRel("parent"));
         response.add(linkTo(methodOn(BetController.class).createBetTicket(null, betUuid, null))
                 .withRel("create"));
         if(tickets.hasNext()) {
-            response.add(linkTo(methodOn(BetController.class).getBetTickets(betUuid, option, dateStart, dateEnd, page + 1, size, sort)).withRel(IanaLinkRelations.NEXT));
+            response.add(linkTo(methodOn(BetController.class).getBetTickets(betUuid, option, dateStart, dateEnd, PageRequest.of(pageable.getPageNumber() + 1, pageable.getPageSize(), pageable.getSort()))).withRel(IanaLinkRelations.NEXT));
         }
         if(tickets.hasPrevious()) {
-            response.add(linkTo(methodOn(BetController.class).getBetTickets(betUuid, option, dateStart, dateEnd, page - 1, size, sort)).withRel(IanaLinkRelations.PREVIOUS));
+            response.add(linkTo(methodOn(BetController.class).getBetTickets(betUuid, option, dateStart, dateEnd, PageRequest.of(pageable.getPageNumber() - 1, pageable.getPageSize(), pageable.getSort()))).withRel(IanaLinkRelations.PREVIOUS));
 
         }
         if(tickets.getTotalPages() > 0) {
-            response.add(linkTo(methodOn(BetController.class).getBetTickets(betUuid, option, dateStart, dateEnd, 0, size, sort)).withRel(IanaLinkRelations.FIRST));
-            response.add(linkTo(methodOn(BetController.class).getBetTickets(betUuid, option, dateStart, dateEnd, tickets.getTotalPages() - 1, size, sort)).withRel(IanaLinkRelations.LAST));
+            response.add(linkTo(methodOn(BetController.class).getBetTickets(betUuid, option, dateStart, dateEnd, PageRequest.of(0, pageable.getPageSize(), pageable.getSort()))).withRel(IanaLinkRelations.FIRST));
+            response.add(linkTo(methodOn(BetController.class).getBetTickets(betUuid, option, dateStart, dateEnd, PageRequest.of(tickets.getTotalPages() - 1, pageable.getPageSize(), pageable.getSort()))).withRel(IanaLinkRelations.LAST));
         }
 
         return ResponseEntity.ok(response);
@@ -557,8 +522,7 @@ public class BetController {
     @ApiResponses(value = {
             @ApiResponse(
                     responseCode = "200",
-                    description = "Detalles del ticket obtenidos",
-                    content = @Content(mediaType = "application/hal+json", schema = @Schema(implementation = BetOptionDto.class))
+                    description = "Detalles del ticket obtenidos"
             )
     })
     @GetMapping(path = "/{betUuid}/tickets/{ticketUuid}", produces = MediaTypes.HAL_JSON_VALUE)
@@ -577,7 +541,7 @@ public class BetController {
 
         // Añadir la información de HATEOAS
         response.add(linkTo(methodOn(BetController.class).getBetTicket(betUuid, ticketUuid)).withSelfRel());
-        response.add(linkTo(methodOn(BetController.class).getBetTickets(betUuid, null, null, null, 0, 10, List.of())).withRel(IanaLinkRelations.COLLECTION));
+        response.add(linkTo(methodOn(BetController.class).getBetTickets(betUuid, null, null, null, PageRequest.of(0, 10))).withRel(IanaLinkRelations.COLLECTION));
         response.add(linkTo(methodOn(BetController.class).getBetById(betUuid)).withRel("parent"));
 
         return ResponseEntity.ok(response);
@@ -590,8 +554,7 @@ public class BetController {
     @ApiResponses(value = {
             @ApiResponse(
                     responseCode = "201",
-                    description = "Apuesta realizada con éxito",
-                    content = @Content(mediaType = "application/hal+json", schema = @Schema(implementation = BetTicketDto.class))
+                    description = "Apuesta realizada con éxito"
             )
     })
     @PostMapping(path = "/{betUuid}/tickets", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaTypes.HAL_JSON_VALUE)
@@ -611,7 +574,7 @@ public class BetController {
         // Añadir información de HATEOAS
         response.add(linkTo(methodOn(BetController.class).getBetTicket(betUuid, ticket.uuid())).withSelfRel());
         response.add(linkTo(methodOn(BetController.class).getBetById(betUuid)).withRel("parent"));
-        response.add(linkTo(methodOn(BetController.class).getBetTickets(betUuid, null, null, null, 0, 10, List.of())).withRel(IanaLinkRelations.COLLECTION));
+        response.add(linkTo(methodOn(BetController.class).getBetTickets(betUuid, null, null, null, PageRequest.of(0, 10))).withRel(IanaLinkRelations.COLLECTION));
 
         return ResponseEntity.created(location(ticket.uuid()))
                 .body(response);
@@ -624,10 +587,7 @@ public class BetController {
     @ApiResponses(value = {
             @ApiResponse(
                     responseCode = "200",
-                    description = "Lista obtenida con éxito",
-                    content = @Content(mediaType = "application/hal+json", array = @ArraySchema(
-                            schema = @Schema(implementation = BetOrderDto.BetOrderSummaryView.class)
-                    ))
+                    description = "Lista obtenida con éxito"
             )
     })
     @GetMapping(path = "/{betUuid}/orders", produces = MediaTypes.HAL_JSON_VALUE)
@@ -647,12 +607,8 @@ public class BetController {
             @RequestParam(required = false) LocalDate dateEnd,
 
             // Parámetros para paginación
-            @Parameter(description = "Número de página", example = "1", required = false)
-            @RequestParam(required = false, defaultValue = "0") int page,
-            @Parameter(description = "Tamaño de cada página", example = "10", required = false)
-            @RequestParam(required = false, defaultValue = "10") int size,
-            @Parameter(description = "Filtro de ordenación", example = "startDate", required = false)
-            @RequestParam(required = false, defaultValue = "") List<String> sort
+            @ParameterObject
+            @PageableDefault(page = 0, size = 10) Pageable pageable
     ) {
         // Obtener la lista de resultados del service
         Page<BetOrderDto> orders = betOrderService.findByBet(
@@ -662,11 +618,7 @@ public class BetController {
                 orderStatus,
                 dateStart,
                 dateEnd,
-                PageRequest.of(
-                        page,
-                        size,
-                        Sort.by(sort.stream().map(key -> key.startsWith("-") ? Sort.Order.desc(key.substring(1)) : Sort.Order.asc(key)).toList())
-                )
+                pageable
         );
 
         // Crear el PagedModel a partir de los resultados
@@ -679,19 +631,19 @@ public class BetController {
         );
 
         // Añadir información de HATEOAS y paginación
-        response.add(linkTo(methodOn(BetController.class).getBetOrders(betUuid, option, orderType, orderStatus, dateStart, dateEnd, page, size, sort)).withSelfRel());
+        response.add(linkTo(methodOn(BetController.class).getBetOrders(betUuid, option, orderType, orderStatus, dateStart, dateEnd, pageable)).withSelfRel());
         response.add(linkTo(methodOn(BetController.class).getBetById(betUuid)).withRel("parent"));
         response.add(linkTo(methodOn(BetController.class).createBetOrder(null, betUuid, null)).withRel("create"));
         if(orders.hasNext()) {
-            response.add(linkTo(methodOn(BetController.class).getBetOrders(betUuid, option, orderType, orderStatus, dateStart, dateEnd,page + 1, size, sort)).withRel(IanaLinkRelations.NEXT));
+            response.add(linkTo(methodOn(BetController.class).getBetOrders(betUuid, option, orderType, orderStatus, dateStart, dateEnd, PageRequest.of(pageable.getPageNumber() + 1, pageable.getPageSize(), pageable.getSort()))).withRel(IanaLinkRelations.NEXT));
         }
         if(orders.hasPrevious()) {
-            response.add(linkTo(methodOn(BetController.class).getBetOrders(betUuid, option, orderType, orderStatus, dateStart, dateEnd, page - 1, size, sort)).withRel(IanaLinkRelations.PREVIOUS));
+            response.add(linkTo(methodOn(BetController.class).getBetOrders(betUuid, option, orderType, orderStatus, dateStart, dateEnd, PageRequest.of(pageable.getPageNumber() - 1, pageable.getPageSize(), pageable.getSort()))).withRel(IanaLinkRelations.PREVIOUS));
 
         }
         if(orders.getTotalPages() > 0) {
-            response.add(linkTo(methodOn(BetController.class).getBetOrders(betUuid, option, orderType, orderStatus, dateStart, dateEnd, 0, size, sort)).withRel(IanaLinkRelations.FIRST));
-            response.add(linkTo(methodOn(BetController.class).getBetOrders(betUuid, option, orderType, orderStatus, dateStart, dateEnd, orders.getTotalPages() - 1, size, sort)).withRel(IanaLinkRelations.LAST));
+            response.add(linkTo(methodOn(BetController.class).getBetOrders(betUuid, option, orderType, orderStatus, dateStart, dateEnd, PageRequest.of(0, pageable.getPageSize(), pageable.getSort()))).withRel(IanaLinkRelations.FIRST));
+            response.add(linkTo(methodOn(BetController.class).getBetOrders(betUuid, option, orderType, orderStatus, dateStart, dateEnd, PageRequest.of(orders.getTotalPages() - 1, pageable.getPageSize(), pageable.getSort()))).withRel(IanaLinkRelations.LAST));
 
         }
 
@@ -705,8 +657,7 @@ public class BetController {
     @ApiResponses(value = {
             @ApiResponse(
                     responseCode = "200",
-                    description = "Pedido obtenido con éxito",
-                    content = @Content(mediaType = "application/hal+json", schema = @Schema(oneOf = { BetOrderDto.BetOrderSummaryView.class, BetOrderDto.BetOrderCompletedView.class, BetOrderDto.BetOrderFailedView.class }))
+                    description = "Pedido obtenido con éxito"
             )
     })
     @GetMapping(path = "/{betUuid}/orders/{orderUUID}", produces = MediaTypes.HAL_JSON_VALUE)
@@ -725,7 +676,7 @@ public class BetController {
 
         // Añadir información de HATEOAS
         response.add(linkTo(methodOn(BetController.class).getBetOrders(betUuid, orderUUID)).withSelfRel());
-        response.add(linkTo(methodOn(BetController.class).getBetOrders(betUuid, null, null, null, null, null, 0, 10, List.of())).withRel(IanaLinkRelations.COLLECTION));
+        response.add(linkTo(methodOn(BetController.class).getBetOrders(betUuid, null, null, null, null, null, PageRequest.of(0, 10))).withRel(IanaLinkRelations.COLLECTION));
         response.add(linkTo(methodOn(BetController.class).getBetById(betUuid)).withRel("parent"));
         if (order.status() == BetOrderStatus.PENDING) {
             response.add(linkTo(methodOn(BetController.class).deleteBetOrder(betUuid, orderUUID)).withRel("delete"));
@@ -745,8 +696,7 @@ public class BetController {
     @ApiResponses(value = {
             @ApiResponse(
                     responseCode = "201",
-                    description = "Pedido realizado con éxito",
-                    content = @Content(mediaType = "application/hal+json", schema = @Schema(implementation = BetOrderDto.class))
+                    description = "Pedido realizado con éxito"
             )
     })
     @PostMapping(path = "/{betUuid}/orders", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaTypes.HAL_JSON_VALUE)

@@ -14,9 +14,12 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.hateoas.EntityModel;
 import org.springframework.hateoas.MediaTypes;
 import org.springframework.hateoas.PagedModel;
@@ -57,21 +60,13 @@ public class PersonController {
             @RequestParam(required = false) String fullName,
 
             // Parámetros para paginación
-            @Parameter(description = "Número de página", example = "1", required = false)
-            @RequestParam(required = false, defaultValue = "0") int page,
-            @Parameter(description = "Tamaño de cada página", example = "10", required = false)
-            @RequestParam(required = false, defaultValue = "10") int size,
-            @Parameter(description = "Filtro de ordenación", example = "startDate", required = false)
-            @RequestParam(required = false, defaultValue = "") List<String> sort
+            @ParameterObject
+            @PageableDefault(page = 0, size = 10) Pageable pageable
     ) {
         // Realizar la consulta al servicio con los filtros
         Page<PersonDto> people = personService.findAllPeople(
                 fullName,
-                PageRequest.of(
-                        page,
-                        size,
-                        Sort.by(sort.stream().map(key -> key.startsWith("-") ? Sort.Order.desc(key.substring(1)) : Sort.Order.asc(key)).toList())
-                )
+                pageable
         );
 
         // Obtener el objeto PagedModel a partir del resultado
@@ -83,19 +78,19 @@ public class PersonController {
         );
 
         // Añadir información de HATEOAS
-        response.add(linkTo(methodOn(PersonController.class).getAllPeople(fullName, page, size, sort)).withSelfRel());
-        response.add(linkTo(methodOn(PersonController.class).getAllPeople(null, 0, 10, List.of())).withRel(IanaLinkRelations.COLLECTION));
+        response.add(linkTo(methodOn(PersonController.class).getAllPeople(fullName, pageable)).withSelfRel());
+        response.add(linkTo(methodOn(PersonController.class).getAllPeople(null, PageRequest.of(0, 10))).withRel(IanaLinkRelations.COLLECTION));
         response.add(linkTo(methodOn(PersonController.class).createPerson(null)).withRel("create"));
         if(people.hasNext()) {
-            response.add(linkTo(methodOn(PersonController.class).getAllPeople(fullName, page + 1, size, sort)).withRel(IanaLinkRelations.NEXT));
+            response.add(linkTo(methodOn(PersonController.class).getAllPeople(fullName, PageRequest.of(pageable.getPageNumber() + 1, pageable.getPageSize(), pageable.getSort()))).withRel(IanaLinkRelations.NEXT));
         }
         if(people.hasPrevious()) {
-            response.add(linkTo(methodOn(PersonController.class).getAllPeople(fullName, page - 1, size, sort)).withRel(IanaLinkRelations.PREVIOUS));
+            response.add(linkTo(methodOn(PersonController.class).getAllPeople(fullName, PageRequest.of(pageable.getPageNumber() -1 , pageable.getPageSize(), pageable.getSort()))).withRel(IanaLinkRelations.PREVIOUS));
 
         }
         if(people.getTotalPages() > 0) {
-            response.add(linkTo(methodOn(PersonController.class).getAllPeople(fullName, 0, size, sort)).withRel(IanaLinkRelations.FIRST));
-            response.add(linkTo(methodOn(PersonController.class).getAllPeople(fullName, people.getTotalPages() - 1, size, sort)).withRel(IanaLinkRelations.LAST));
+            response.add(linkTo(methodOn(PersonController.class).getAllPeople(fullName, PageRequest.of(0, pageable.getPageSize(), pageable.getSort()))).withRel(IanaLinkRelations.FIRST));
+            response.add(linkTo(methodOn(PersonController.class).getAllPeople(fullName, PageRequest.of(people.getTotalPages() - 1, pageable.getPageSize(), pageable.getSort()))).withRel(IanaLinkRelations.LAST));
         }
 
         return ResponseEntity.ok(response);
@@ -125,8 +120,8 @@ public class PersonController {
 
         // Añadir información de HATEOAS
         response.add(linkTo(methodOn(PersonController.class).getPersonDetails(uuid)).withSelfRel());
-        response.add(linkTo(methodOn(PersonController.class).getAllPeople(null, 0, 10, List.of())).withRel(IanaLinkRelations.COLLECTION));
-        response.add(linkTo(methodOn(CoupleController.class).getCouples(List.of(uuid), null, null, 0, 10, List.of())).withRel("couples"));
+        response.add(linkTo(methodOn(PersonController.class).getAllPeople(null, PageRequest.of(0, 10))).withRel(IanaLinkRelations.COLLECTION));
+        response.add(linkTo(methodOn(CoupleController.class).getCouples(List.of(uuid), null, null, PageRequest.of(0, 10))).withRel("couples"));
 
         return ResponseEntity.ok(response);
     }
@@ -155,7 +150,7 @@ public class PersonController {
 
         // Añadir información de HATEOAS
         response.add(linkTo(methodOn(PersonController.class).getPersonDetails(person.uuid())).withSelfRel());
-        response.add(linkTo(methodOn(PersonController.class).getAllPeople(null, 0, 10, List.of())).withRel(IanaLinkRelations.COLLECTION));
+        response.add(linkTo(methodOn(PersonController.class).getAllPeople(null, PageRequest.of(0, 10))).withRel(IanaLinkRelations.COLLECTION));
         return ResponseEntity.created(linkTo(methodOn(PersonController.class).getPersonDetails(person.uuid())).toUri()).body(response);
     }
 }

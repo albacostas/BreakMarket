@@ -17,6 +17,7 @@ import com.albadiego.breakmarket.utils.specifications.TicketSpecification;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.prepost.PostAuthorize;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -74,7 +75,7 @@ public class BetOrderService {
             BetOrderStatus orderStatus,
             LocalDate dateStart,
             LocalDate dateEnd,
-            PageRequest page
+            Pageable page
     ) throws BetNotFoundException{
         // Obligar a que se especifique un bet UUID
         requireBet(betUuid);

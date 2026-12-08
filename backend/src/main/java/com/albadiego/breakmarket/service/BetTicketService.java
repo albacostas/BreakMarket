@@ -20,6 +20,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.prepost.PostAuthorize;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -67,7 +68,7 @@ public class BetTicketService {
     }
 
     // Solo usuarios autenticados
-    public Page<BetTicketDto> findByBet(UUID betUuid, UUID option, LocalDate dateStart, LocalDate dateEnd, PageRequest page) throws BetNotFoundException {
+    public Page<BetTicketDto> findByBet(UUID betUuid, UUID option, LocalDate dateStart, LocalDate dateEnd, Pageable page) throws BetNotFoundException {
         // Obligar a que se especifique un bet UUID
         requireBet(betUuid);
 

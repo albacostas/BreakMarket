@@ -12,6 +12,7 @@ import lombok.AllArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -30,7 +31,7 @@ public class PersonService {
     private final ObjectMapper mapper;
 
     // Solo usuarios autenticados
-    public Page<PersonDto> findAllPeople(String fullName, PageRequest page) {
+    public Page<PersonDto> findAllPeople(String fullName, Pageable page) {
         // Crear el filtro de personas por nombre
         Specification<Person> fullNameFilter = PeopleSpecification.personNameEquals(fullName);
 

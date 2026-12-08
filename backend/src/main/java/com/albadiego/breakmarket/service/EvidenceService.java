@@ -89,7 +89,7 @@ public class EvidenceService {
             UUID optionUuid,
             LocalDate dateStart,
             LocalDate dateEnd,
-            PageRequest page
+            Pageable page
     ) throws BetNotFoundException {
         requireBet(betUuid);
 

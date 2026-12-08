@@ -17,6 +17,7 @@ import lombok.AllArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -46,7 +47,7 @@ public class CoupleService {
             List<UUID> members,
             List<String> names,
             String status,
-            PageRequest page
+            Pageable page
     ) {
         // Crear una Specification que combine los parámetros que no sean nulos de todos los posibles
         Specification<Couple> memberFilter = CoupleSpecification.coupleMemberEquals(members);
