@@ -59,3 +59,13 @@ Reviewer API access is checked directly against the verified Auth0 role claim.
 Set `APP_CORS_ALLOWED_ORIGINS` to the exact frontend origin(s) when the browser calls an
 API on a different origin. Access tokens stay in memory under the SPA SDK's default
 cache and are sent as bearer tokens. Authentication cookies are not used.
+
+Evidence images are uploaded by the browser directly to the Backblaze B2 S3-compatible
+URL returned by the API. Configure the bucket's CORS rules to allow the exact frontend
+origins (for example `http://localhost:5173`), the `PUT` method, and the `Content-Type`
+request header. Without that bucket rule, browsers block the upload even when the API
+successfully creates a presigned URL; the frontend reports this as an upload/CORS error.
+In the Backblaze bucket's **CORS Rules**, add an S3 rule with the frontend origin under
+**Allowed Origins**, `s3_put` under **Allowed Operations**, and `Content-Type` under
+**Allowed Headers**. Add each deployed frontend origin separately; the backend's
+`APP_CORS_ALLOWED_ORIGINS` setting does not configure the B2 bucket.

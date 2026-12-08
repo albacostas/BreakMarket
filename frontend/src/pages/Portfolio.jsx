@@ -82,6 +82,7 @@ export default function Portfolio() {
         ) : bets.length ? bets.map((bet) => {
           const won = bet.state === 'REDEEMED'
           const lost = bet.state === 'LOST'
+          const unknown = bet.status === 'UNKNOWN'
           const payoutLabel = lost ? 'PERDIDA · 0 💔' : `GANADA · +${bet.potential} 💔`
           return (
             <article className="bet-row" key={bet.id}>
@@ -96,12 +97,15 @@ export default function Portfolio() {
                       : `Liquidada${bet.resolvedDate ? ` · ${bet.resolvedDate}` : ''} · sin premio`}
                   </small>
                 )}
+                {unknown && <small className="bet-resolution">No se pudo determinar el estado del ticket. Actualiza la página o inténtalo más tarde.</small>}
                 {bet.status !== 'RESOLVED' && bet.marketState === 'CLOSED' && (
                   <small className="bet-resolution">Mercado cerrado, pendiente de liquidación por un administrador.</small>
                 )}
               </div>
               <div className="bet-amount"><span>Apostado</span><strong>{bet.amount} 💔</strong></div>
-              {bet.status === 'RESOLVED'
+              {unknown
+                ? <b className="result">Resultado no disponible</b>
+                : bet.status === 'RESOLVED'
                 ? <b className={`result ${won ? 'result-win' : 'result-loss'}`}>{payoutLabel}</b>
                 : <div className="potential"><span>Retorno potencial</span><strong>{bet.potential} 💔</strong></div>}
             </article>

@@ -4,7 +4,7 @@ let accessTokenProvider
 
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || '/api',
-  timeout: 2500,
+  timeout: 10000,
 })
 
 export const setAccessTokenProvider = (provider) => {
@@ -12,7 +12,9 @@ export const setAccessTokenProvider = (provider) => {
 }
 
 api.interceptors.request.use(async (config) => {
-  if (accessTokenProvider) {
+  const requiresAuth = config.requiresAuth !== false
+  delete config.requiresAuth
+  if (requiresAuth && accessTokenProvider) {
     const token = await accessTokenProvider()
     if (token) config.headers.Authorization = `Bearer ${token}`
   }
@@ -95,7 +97,43 @@ export const mockActivity = [
 
 const fallback = (data) => Promise.resolve({ data })
 
-const unwrapPage = (data) => (Array.isArray(data) ? data : (data?.content ?? []))
+const unwrapCollection = (data) => {
+  if (Array.isArray(data)) return data
+  if (Array.isArray(data?.content)) return data.content
+  const embedded = data?._embedded
+  if (!embedded) return []
+  return Object.values(embedded).find(Array.isArray) || []
+}
+
+const linkHref = (resource, relation, fallback) => {
+  const href = resource?._links?.[relation]?.href || fallback
+  if (!href) return undefined
+
+  const url = new URL(href, window.location.origin)
+  const apiPath = new URL(api.defaults.baseURL, window.location.origin).pathname.replace(/\/$/, '')
+  const path = apiPath && (url.pathname === apiPath || url.pathname.startsWith(`${apiPath}/`))
+    ? url.pathname.slice(apiPath.length) || '/'
+    : url.pathname
+  return `${path}${url.search}`
+}
+
+const getCollection = async (url, config) => {
+  let response = await api.get(url, config)
+  const items = unwrapCollection(response.data)
+  const visited = new Set()
+  let next = response.data?._links?.next
+
+  while (next?.href && !next.templated && !visited.has(next.href)) {
+    visited.add(next.href)
+    response = await api.get(linkHref({ _links: { next } }, 'next'), {
+      requiresAuth: config?.requiresAuth,
+    })
+    items.push(...unwrapCollection(response.data))
+    next = response.data?._links?.next
+  }
+
+  return items
+}
 
 const useMocks = import.meta.env.VITE_USE_MOCKS === 'true'
 
@@ -156,19 +194,31 @@ const normalizeMarket = (bet, couple, options = []) => {
 }
 
 const getBackendMarkets = async (params = {}) => {
-  const { data: bets } = await api.get('/bets', {
+  const bets = await getCollection('/bets', {
+    requiresAuth: false,
     params: {
       state: 'ACTIVE',
       description: params.search || undefined,
       type: params.type && params.type !== 'ALL' ? params.type : undefined,
     },
   })
-  return Promise.all(unwrapPage(bets).map(async (bet) => {
-    const [{ data: couple }, { data: options }] = await Promise.all([
-      api.get(`/couples/${bet.coupleUuid}`),
-      api.get(`/bets/${bet.uuid}/options`),
+  return Promise.all(bets.map(async (bet) => {
+    const fullBet = bet.coupleUuid
+      ? bet
+      : (await api.get(linkHref(bet, 'self', `/bets/${bet.uuid}`), { requiresAuth: false })).data
+    const coupleHref = linkHref(
+      fullBet,
+      'couple',
+      fullBet.coupleUuid ? `/couples/${fullBet.coupleUuid}` : undefined,
+    )
+    if (!coupleHref) {
+      throw new Error(`La apuesta ${bet.uuid} no incluye un enlace ni un identificador de pareja.`)
+    }
+    const [{ data: couple }, options] = await Promise.all([
+      api.get(coupleHref, { requiresAuth: false }),
+      getCollection(linkHref(fullBet, 'options', `/bets/${bet.uuid}/options`), { requiresAuth: false }),
     ])
-    return normalizeMarket(bet, couple, options)
+    return normalizeMarket(fullBet, couple, options)
   }))
 }
 
@@ -185,10 +235,10 @@ export const marketService = {
   },
   get: async (id) => {
     try {
-      const { data: bet } = await api.get(`/bets/${id}`)
-      const [{ data: couple }, { data: options }] = await Promise.all([
-        api.get(`/couples/${bet.coupleUuid}`),
-        api.get(`/bets/${id}/options`),
+      const { data: bet } = await api.get(`/bets/${id}`, { requiresAuth: false })
+      const [{ data: couple }, options] = await Promise.all([
+        api.get(linkHref(bet, 'couple', `/couples/${bet.coupleUuid}`), { requiresAuth: false }),
+        getCollection(linkHref(bet, 'options', `/bets/${id}/options`), { requiresAuth: false }),
       ])
       return normalizeMarket(bet, couple, options)
     } catch (error) {
@@ -198,58 +248,153 @@ export const marketService = {
   },
   create: async (payload) => {
     const { data } = await api.post('/bets', {
-      creatorUuid: payload.creatorUuid,
       coupleUuid: payload.coupleUuid,
       type: payload.type,
       description: payload.title,
-      endDate: payload.closes_at ? new Date(payload.closes_at).toISOString() : undefined,
+      endDate: payload.closes_at ? payload.closes_at.slice(0, 10) : undefined,
       options: payload.options,
     })
     return data
   },
 }
 
+const normalizeEvidence = (item, images = []) => ({
+  ...item,
+  id: item.uuid,
+  author: item.authorUuid,
+  avatar: avatarFor(item.authorUuid),
+  text: item.comment,
+  time: formatClosingDate(item.submittedDate),
+  images,
+})
+
+const getEvidenceDetails = async (item) => {
+  if (item.authorUuid) return item
+  const href = linkHref(item, 'self', `/evidence/${item.uuid}`)
+  return (await api.get(href)).data
+}
+
+const getEvidenceImages = (evidence) => getCollection(linkHref(
+  evidence,
+  'images',
+  `/evidence/${evidence.uuid}/images`,
+))
+
+const uploadEvidenceImage = async (uuid, file) => {
+  const allowedTypes = ['image/jpeg', 'image/png', 'image/webp']
+  if (!allowedTypes.includes(file.type)) {
+    throw new Error('El formato debe ser JPEG, PNG o WebP.')
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    throw new Error('Cada imagen debe ocupar como máximo 5 MB.')
+  }
+
+  let upload
+  try {
+    ({ data: upload } = await api.post(`/evidence/${uuid}/upload-urls`, {
+      filename: file.name,
+      contentType: file.type,
+    }))
+  } catch (error) {
+    throw new Error(error.response?.data?.detail || error.response?.data?.title || error.message)
+  }
+  const controller = new AbortController()
+  const timeout = window.setTimeout(() => controller.abort(), 30_000)
+  let response
+  try {
+    response = await fetch(upload.uploadUrl, {
+      method: 'PUT',
+      headers: { 'Content-Type': file.type },
+      body: file,
+      signal: controller.signal,
+    })
+  } catch (error) {
+    if (error.name === 'AbortError') {
+      throw new Error('La subida tardó más de 30 segundos. Comprueba la conexión y que el bucket permita PUT desde el origen del frontend.')
+    }
+    const uploadHost = new URL(upload.uploadUrl).host
+    throw new Error(`El navegador no pudo subir el archivo a ${uploadHost}. Comprueba que el CORS del bucket permite PUT desde ${window.location.origin} y la cabecera Content-Type; también revisa que la URL siga vigente.`)
+  } finally {
+    window.clearTimeout(timeout)
+  }
+  if (!response.ok) {
+    throw new Error(`La subida del archivo falló (HTTP ${response.status}).`)
+  }
+
+  let image
+  try {
+    ({ data: image } = await api.post(`/evidence/${uuid}/images`, {
+      imageId: upload.imageId,
+      key: upload.key,
+      filename: file.name,
+      contentType: file.type,
+    }))
+  } catch (error) {
+    throw new Error(error.response?.data?.detail || error.response?.data?.title || error.message)
+  }
+  return image
+}
+
 export const evidenceService = {
   listForBet: async (id) => {
-    try {
-      const { data } = await api.get(`/bets/${id}/evidence`)
-      return data.map(item => ({
-        id: item.uuid,
-        author: item.authorUuid,
-        avatar: avatarFor(item.authorUuid),
-        text: item.comment,
-        state: item.state,
-        time: formatClosingDate(item.submittedDate),
-      }))
-    } catch (error) {
-      if (useMocks) return mockComments.map(item => ({ ...item, state: 'PENDING' }))
-      throw error
-    }
+    const items = await getCollection(`/bets/${id}/evidence`)
+    return Promise.all(items.map(async (item) => {
+      const detail = await getEvidenceDetails(item)
+      const images = await getEvidenceImages(detail)
+      return { ...normalizeEvidence(detail, images), state: detail.state }
+    }))
   },
-  submit: async (id, text, authorUUID) => {
-    const { data } = await api.post(`/bets/${id}/evidence`, { authorUUID, comment: text })
+  submit: async (id, text, optionUUID, files = [], onImageProgress) => {
+    let data
+    try {
+      ({ data } = await api.post(`/bets/${id}/evidence`, { optionUUID, comment: text }))
+    } catch (error) {
+      throw new Error(error.response?.data?.detail || error.response?.data?.title || error.message)
+    }
+    let completed = 0
+    const uploads = await Promise.all(files.map(async (file) => {
+      try {
+        return { status: 'fulfilled', value: await uploadEvidenceImage(data.uuid, file) }
+      } catch (reason) {
+        return { status: 'rejected', reason }
+      } finally {
+        completed += 1
+        onImageProgress?.(completed, files.length)
+      }
+    }))
+    const images = uploads
+      .filter(result => result.status === 'fulfilled')
+      .map(result => result.value)
+    const imageErrors = uploads
+      .map((result, index) => result.status === 'rejected'
+        ? `${files[index].name}: ${result.reason?.response?.data?.detail || result.reason?.message || 'error desconocido'}`
+        : null)
+      .filter(Boolean)
     return {
-      id: data.uuid,
-      author: data.authorUuid,
-      avatar: avatarFor(data.authorUuid),
-      text: data.comment,
+      ...normalizeEvidence(data, images),
       state: data.state,
-      time: formatClosingDate(data.submittedDate),
+      imageErrors,
     }
   },
   pending: async () => {
-    const { data } = await api.get('/evidence', { params: { state: 'PENDING' } })
-    return unwrapPage(data)
+    const items = await getCollection('/evidence', { params: { state: 'PENDING' } })
+    return Promise.all(items.map(async (item) => {
+      const detail = await getEvidenceDetails(item)
+      const images = await getEvidenceImages(detail)
+      return { ...normalizeEvidence(detail, images), state: detail.state }
+    }))
   },
-  review: async (uuid, reviewerUuid, state) => (
-    await api.patch(`/evidence/${uuid}`, null, { params: { state } })
+  review: async (uuid, state) => (
+    await api.patch(`/evidence/${uuid}`, [
+      { op: 'replace', path: '/state', value: state },
+    ], { headers: { 'Content-Type': 'application/json-patch+json' } })
   ).data,
 }
 
 export const ticketService = {
   listForBet: async (id) => {
-    const { data } = await api.get(`/bets/${id}/tickets`)
-    return data.map(item => ({
+    const items = await getCollection(`/bets/${id}/tickets`)
+    return items.map(item => ({
       id: item.uuid,
       user: item.userUuid,
       amount: item.quantity,
@@ -266,13 +411,15 @@ export const ticketService = {
 
 export const orderService = {
   listForBet: async (betId, authorID) => {
-    const { data } = await api.get(`/bets/${betId}/orders`, {
-      params: authorID ? { authorID } : undefined,
-    })
-    return data.map(normalizeOrder)
+    if (!authorID) return []
+    const orders = await getCollection(`/users/${authorID}/orders`)
+    return orders
+      .filter(order => order.betUUID === betId)
+      .map(normalizeOrder)
   },
   create: async (betId, payload) => {
     const { data } = await api.post(`/bets/${betId}/orders`, {
+      userUUID: payload.userId,
       optionUUID: payload.optionId,
       quantity: payload.quantity,
       order: payload.order,
@@ -285,20 +432,15 @@ export const orderService = {
   },
   portfolio: async (userId) => {
     if (!userId) return []
-    const [{ data: orders }, { data: betsPage }] = await Promise.all([
-      api.get(`/users/${userId}/orders`),
-      api.get('/bets'),
+    const [orders, bets] = await Promise.all([
+      getCollection(`/users/${userId}/orders`),
+      getCollection('/bets'),
     ])
-    const bets = unwrapPage(betsPage)
     const betById = new Map(bets.map(bet => [bet.uuid, bet]))
     const optionLabels = new Map()
     await Promise.all([...new Set(orders.map(order => order.betUUID))].map(async (betUUID) => {
-      try {
-        const { data: options } = await api.get(`/bets/${betUUID}/options`)
-        optionLabels.set(betUUID, new Map(options.map(option => [option.uuid, option.description])))
-      } catch {
-        optionLabels.set(betUUID, new Map())
-      }
+      const options = await getCollection(`/bets/${betUUID}/options`)
+      optionLabels.set(betUUID, new Map(options.map(option => [option.uuid, option.description])))
     }))
     return orders.map(order => ({
       ...normalizeOrder(order),
@@ -340,34 +482,43 @@ export const betService = {
   },
   portfolio: async (status, userId) => {
     if (!userId) return []
-    const { data: bets } = await api.get('/bets')
-    const tickets = (await Promise.all(unwrapPage(bets).map(async (bet) => {
-      const [{ data }, { data: options }] = await Promise.all([
-        api.get(`/bets/${bet.uuid}/tickets`, { params: { authorID: userId } }),
-        api.get(`/bets/${bet.uuid}/options`),
-      ])
-      return data.map(ticket => {
-        const option = options.find(item => item.uuid === ticket.optionUuid)
-        const resolved = ticket.state !== 'PENDING'
-        const won = ticket.state === 'REDEEMED'
-        const payout = won ? Number((ticket.quantity * ticket.rate).toFixed(2)) : 0
-        return {
-          id: ticket.uuid,
-          market: bet.description,
-          option: option?.description || ticket.optionUuid,
-          amount: ticket.quantity,
-          odds: ticket.rate,
-          potential: payout,
-          status: resolved ? 'RESOLVED' : 'ACTIVE',
-          state: ticket.state,
-          marketState: bet.state,
-          resolvedDate: ticket.resolvedDate ? formatClosingDate(ticket.resolvedDate) : '',
-        }
-      })
-    }))).flat()
+    const [bets, userTickets] = await Promise.all([
+      getCollection('/bets'),
+      getCollection(`/users/${userId}/tickets`),
+    ])
+    const betById = new Map(bets.map(bet => [bet.uuid, bet]))
+    const betIds = [...new Set(userTickets.map(ticket => ticket.betUuid))]
+    await Promise.all(betIds.filter(betId => !betById.has(betId)).map(async (betId) => {
+      const { data: bet } = await api.get(`/bets/${betId}`)
+      betById.set(bet.uuid, bet)
+    }))
+    const optionLabels = new Map()
+    await Promise.all(betIds.map(async (betId) => {
+      const options = await getCollection(`/bets/${betId}/options`)
+      optionLabels.set(betId, new Map(options.map(option => [option.uuid, option.description])))
+    }))
+    const tickets = userTickets.map(ticket => {
+      const bet = betById.get(ticket.betUuid)
+      const state = ticket.state
+      const resolved = state === 'REDEEMED' || state === 'LOST'
+      const won = ticket.state === 'REDEEMED'
+      const payout = won ? Number((ticket.quantity * ticket.rate).toFixed(2)) : 0
+      return {
+        id: ticket.uuid,
+        market: bet?.description || 'Mercado',
+        option: optionLabels.get(ticket.betUuid)?.get(ticket.optionUuid) || ticket.optionUuid,
+        amount: ticket.quantity,
+        odds: ticket.rate,
+        potential: resolved ? payout : null,
+        status: resolved ? 'RESOLVED' : state === 'PENDING' ? 'ACTIVE' : 'UNKNOWN',
+        state,
+        marketState: bet?.state,
+        resolvedDate: ticket.resolvedDate ? formatClosingDate(ticket.resolvedDate) : '',
+      }
+    })
     return tickets.filter((ticket) => status === 'resolved'
       ? ticket.status === 'RESOLVED'
-      : ticket.status === 'ACTIVE')
+      : ticket.status !== 'RESOLVED')
   },
 }
 
@@ -384,8 +535,7 @@ const normalizeUser = (user) => ({
 
 export const userService = {
   list: async () => {
-    const { data } = await api.get('/users')
-    return unwrapPage(data).map(normalizeUser)
+    return (await getCollection('/users')).map(normalizeUser)
   },
   me: async () => {
     return authService.me()
@@ -406,13 +556,13 @@ export const userService = {
 export const personService = {
   create: async (fullName) => (await api.post('/people', { fullName })).data,
   findOrCreate: async (fullName) => {
-    const { data: matches } = await api.get('/people', { params: { fullName } })
+    const matches = await getCollection('/people', { params: { fullName } })
     const existing = matches.find((person) => person.fullName.trim().toLocaleLowerCase() === fullName.trim().toLocaleLowerCase())
     return existing || personService.create(fullName)
   },
 }
 
 export const coupleService = {
-  list: async () => (await api.get('/couples')).data,
+  list: async () => getCollection('/couples'),
   create: async (members) => (await api.post('/couples', { status: 'RELATIONSHIP', startDate: new Date().toISOString(), members })).data,
 }

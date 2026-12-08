@@ -87,7 +87,6 @@ export default function CreateMarket() {
         type,
         options: type === 'DATE' ? options : type === 'YES_NO' ? ['Sí', 'No'] : options,
         closes_at: form.closes_at,
-        creatorUuid: user.id,
         coupleUuid: couple.uuid,
       })
       navigate('/')

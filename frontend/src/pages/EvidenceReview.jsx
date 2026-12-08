@@ -38,7 +38,7 @@ export default function EvidenceReview() {
     setError('')
     setNotice('')
     try {
-      await evidenceService.review(item.uuid, user.id, state)
+      await evidenceService.review(item.uuid, state)
       setEvidence((current) => current.filter((evidenceItem) => evidenceItem.uuid !== item.uuid))
       setNotice(state === 'VALIDATED' ? 'Prueba validada.' : 'Prueba rechazada.')
     } catch {
@@ -70,6 +70,7 @@ export default function EvidenceReview() {
                 <time dateTime={item.submittedDate}>{formatDate(item.submittedDate)}</time>
               </div>
               <p>{item.comment}</p>
+              {item.images?.length > 0 && <div className="evidence-images">{item.images.map((image) => <a href={image.url} key={image.id} target="_blank" rel="noreferrer"><img src={image.url} alt={image.filename} loading="lazy" /></a>)}</div>}
               <div className="evidence-review-footer">
                 <span>Enviada por {item.authorUuid}</span>
                 <Link to={`/market/${item.betUuid}`}>Ver mercado</Link>

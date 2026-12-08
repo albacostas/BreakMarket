@@ -42,7 +42,7 @@ public class CoupleService {
     private final ObjectMapper mapper;
     private final PatchUtils patchUtils;
 
-    // Solo usuarios autenticados
+    @PreAuthorize("permitAll()")
     public Page<CoupleDto> findCouples(
             List<UUID> members,
             List<String> names,
@@ -65,7 +65,7 @@ public class CoupleService {
         return results.map(CoupleDto::from);
     }
 
-    // Solo usuarios autenticados
+    @PreAuthorize("permitAll()")
     public CoupleDto findCoupleByUuid(UUID uuid) throws CoupleNotFoundException {
         return coupleRepository
                 .findById(uuid)

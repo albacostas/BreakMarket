@@ -27,13 +27,13 @@ public record BetTicketDto (
         @JsonView(BetTicketSummaryView.class)
         @Schema(description = "Número de posiciones que se compraron a la vez", example = "2")
         Integer quantity,
-        @JsonView(BetTicketCompleteView.class)
+        @JsonView(BetTicketSummaryView.class)
         @Schema(description = "Estado del ticket", example = "PENDING")
         TicketState state,
         @JsonView(BetTicketSummaryView.class)
         @Schema(description = "Fecha de creación del ticket", accessMode = Schema.AccessMode.READ_ONLY)
         Instant createdDate,
-        @JsonView(BetTicketCompleteView.class)
+        @JsonView(BetTicketSummaryView.class)
         @Schema(description = "Fecha de resolución del ticket", example = "2026-12-03T10:00:00Z", accessMode = Schema.AccessMode.READ_ONLY)
         Instant resolvedDate
 

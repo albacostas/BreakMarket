@@ -20,9 +20,12 @@ export default function Feed() {
     setLoading(true)
     marketService.list({ type: filter, search })
       .then((data) => setMarkets(data))
-      .catch(() => {
+      .catch((requestError) => {
         setMarkets([])
-        setError('No se pudo conectar con la API. Comprueba que Spring Boot está ejecutándose en el puerto 8080.')
+        const status = requestError.response?.status
+        setError(status === 401 || status === 403
+          ? 'La API rechazó el acceso a los mercados públicos. Comprueba los permisos del servidor.'
+          : requestError.response?.data?.detail || 'No se pudo cargar el feed. Comprueba la conexión con la API.')
       })
       .finally(() => setLoading(false))
   }, [filter, search, reload])

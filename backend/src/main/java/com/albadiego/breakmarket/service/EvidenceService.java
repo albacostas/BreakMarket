@@ -82,7 +82,7 @@ public class EvidenceService {
                 .orElseThrow(() -> new EvidenceNotFoundException(uuid));
     }
 
-    // Solo disponible para usuarios autenticados
+    @PreAuthorize("hasRole('ADMIN')")
     public Page<EvidenceDto> filterByBet(
             UUID betUuid,
             String state,

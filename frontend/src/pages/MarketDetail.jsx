@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Clock3, CircleDollarSign, Send, Target, TrendingUp, X } from 'lucide-react'
@@ -21,10 +21,15 @@ export default function MarketDetail() {
   const [evidenceError, setEvidenceError] = useState('')
   const [activity, setActivity] = useState([])
   const [message, setMessage] = useState('')
+  const [evidenceOption, setEvidenceOption] = useState('')
+  const [evidenceFiles, setEvidenceFiles] = useState([])
+  const evidenceFilesInput = useRef(null)
   const [submittingEvidence, setSubmittingEvidence] = useState(false)
+  const [evidenceSubmitStatus, setEvidenceSubmitStatus] = useState('')
+  const [evidenceNotice, setEvidenceNotice] = useState('')
   const [error, setError] = useState('')
   const { openSlip } = useBetSlip()
-  const { user } = useAuth()
+  const { user, isAuthenticated, loading: authLoading } = useAuth()
   const [activityLoading, setActivityLoading] = useState(true)
   const [activityError, setActivityError] = useState('')
   const [orders, setOrders] = useState([])
@@ -75,6 +80,13 @@ export default function MarketDetail() {
   }, [rateHistory])
 
   const loadActivity = useCallback(() => {
+    if (authLoading) return
+    if (!isAuthenticated) {
+      setActivity([])
+      setActivityError('')
+      setActivityLoading(false)
+      return
+    }
     setActivityLoading(true)
     setActivityError('')
     ticketService.listForBet(id)
@@ -84,11 +96,12 @@ export default function MarketDetail() {
         setActivityError('No se pudo cargar el historial de tickets.')
       })
       .finally(() => setActivityLoading(false))
-  }, [id])
+  }, [id, authLoading, isAuthenticated])
 
   const loadOrders = useCallback(() => {
     if (!user?.id) {
       setOrders([])
+      setOrdersLoading(false)
       return
     }
     setOrdersLoading(true)
@@ -108,13 +121,20 @@ export default function MarketDetail() {
     marketService.get(id).then(setMarket).catch(() => setError('No se pudo cargar este mercado desde la API.'))
     setEvidence([])
     setEvidenceError('')
-    setEvidenceLoading(true)
-    evidenceService.listForBet(id)
-      .then(setEvidence)
-      .catch(() => setEvidenceError('No se pudieron cargar las pruebas de este mercado.'))
-      .finally(() => setEvidenceLoading(false))
+    if (authLoading) {
+      setEvidenceLoading(true)
+    } else if (user?.role === 'ADMIN') {
+      setEvidenceLoading(true)
+      evidenceService.listForBet(id)
+        .then(setEvidence)
+        .catch(() => setEvidenceError('No se pudieron cargar las pruebas del mercado.'))
+        .finally(() => setEvidenceLoading(false))
+    } else {
+      setEvidence([])
+      setEvidenceLoading(false)
+    }
     loadActivity()
-  }, [id, loadActivity])
+  }, [id, loadActivity, authLoading, user?.role])
   useEffect(() => {
     const refresh = () => {
       marketService.get(id).then(setMarket).catch(() => setError('No se pudo cargar este mercado desde la API.'))
@@ -128,21 +148,38 @@ export default function MarketDetail() {
     if (!orderOption && market?.options?.length) setOrderOption(market.options[0].id)
   }, [market, orderOption])
 
+  useEffect(() => {
+    if (!evidenceOption && market?.options?.length) setEvidenceOption(market.options[0].id)
+  }, [market, evidenceOption])
+
   if (error) return <div className="loading-page api-error" role="alert">{error}</div>
   if (!market) return <div className="loading-page">Cargando el salseo...</div>
   const submitComment = async (event) => {
     event.preventDefault()
-    if (!message.trim() || !user?.id || submittingEvidence) return
+    if (!message.trim() || !evidenceOption || !user?.id || submittingEvidence) return
     setSubmittingEvidence(true)
     setEvidenceError('')
+    setEvidenceNotice('')
+    setEvidenceSubmitStatus('Guardando prueba...')
     try {
-      const submitted = await evidenceService.submit(id, message.trim(), user.id)
-      setEvidence((current) => [submitted, ...current])
+      const submitted = await evidenceService.submit(id, message.trim(), evidenceOption, evidenceFiles, (completed, total) => {
+        setEvidenceSubmitStatus(`Subiendo imágenes (${completed}/${total})...`)
+      })
+      if (user.role === 'ADMIN') setEvidence((current) => [submitted, ...current])
       setMessage('')
-    } catch {
-      setEvidenceError('No se pudo enviar la prueba. Inténtalo de nuevo.')
+      setEvidenceFiles([])
+      if (evidenceFilesInput.current) evidenceFilesInput.current.value = ''
+      if (submitted.imageErrors.length) {
+        setEvidenceError(`La prueba se guardó, pero no se pudieron subir estas imágenes: ${submitted.imageErrors.join(', ')}.`)
+        setEvidenceNotice('La prueba se ha enviado y queda pendiente de revisión.')
+      } else {
+        setEvidenceNotice('Prueba enviada correctamente. Queda pendiente de revisión.')
+      }
+    } catch (submitError) {
+      setEvidenceError(submitError.response?.data?.detail || submitError.message || 'No se pudo enviar la prueba. Inténtalo de nuevo.')
     } finally {
       setSubmittingEvidence(false)
+      setEvidenceSubmitStatus('')
     }
   }
 
@@ -342,18 +379,47 @@ export default function MarketDetail() {
         <form className="evidence-form" onSubmit={submitComment}>
           <label htmlFor="evidence-comment">Añadir una prueba</label>
           <textarea id="evidence-comment" value={message} onChange={(event) => setMessage(event.target.value)} placeholder={user?.id ? 'Describe la prueba y su relación con este mercado...' : 'Inicia sesión para aportar una prueba.'} disabled={!user?.id || submittingEvidence} required maxLength={2000} />
-          <button type="submit" className="next-button" disabled={!user?.id || !message.trim() || submittingEvidence}><Send size={16} /> {submittingEvidence ? 'Enviando...' : 'Enviar prueba'}</button>
+          <label htmlFor="evidence-option">Resultado al que corresponde</label>
+          <select id="evidence-option" value={evidenceOption} onChange={(event) => setEvidenceOption(event.target.value)} disabled={!user?.id || submittingEvidence} required>
+            {market.options.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
+          </select>
+          <label htmlFor="evidence-images">Imágenes (JPEG, PNG o WebP; máximo 5 MB cada una)</label>
+          <input
+            id="evidence-images"
+            ref={evidenceFilesInput}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            multiple
+            disabled={!user?.id || submittingEvidence}
+            onChange={(event) => {
+              const files = Array.from(event.target.files || [])
+              const invalidFile = files.find((file) => !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024)
+              if (invalidFile) {
+                setEvidenceError(`${invalidFile.name}: usa JPEG, PNG o WebP de hasta 5 MB.`)
+                setEvidenceFiles([])
+                event.target.value = ''
+                return
+              }
+              setEvidenceError('')
+              setEvidenceFiles(files)
+            }}
+          />
+          {evidenceFiles.length > 0 && <p className="evidence-file-list">{evidenceFiles.map((file) => file.name).join(', ')}</p>}
+          <button type="submit" className="next-button" disabled={!user?.id || !message.trim() || !evidenceOption || submittingEvidence}><Send size={16} /> {submittingEvidence ? evidenceSubmitStatus || 'Enviando...' : 'Enviar prueba'}</button>
         </form>
         {evidenceError && <p className="form-error" role="alert">{evidenceError}</p>}
-        {evidenceLoading ? <p className="couple-state">Cargando pruebas...</p> : evidence.length ? (
+        {evidenceNotice && <p className="couple-state" role="status">{evidenceNotice}</p>}
+        {user?.role === 'ADMIN' && (evidenceLoading ? <p className="couple-state">Cargando pruebas...</p> : evidence.length ? (
           <div className="evidence-list">{evidence.map((item) => (
             <article key={item.id} className="evidence-item">
               <div className="evidence-item-heading"><strong>{item.author === user?.id ? 'Tu prueba' : 'Prueba enviada'}</strong><span className={`evidence-state evidence-state-${item.state.toLowerCase()}`}>{evidenceStateLabel[item.state] || item.state}</span></div>
               <p>{item.text}</p>
+              {item.images?.length > 0 && <div className="evidence-images">{item.images.map((image) => <a href={image.url} key={image.id} target="_blank" rel="noreferrer"><img src={image.url} alt={image.filename} loading="lazy" /></a>)}</div>}
               <time>{item.time}</time>
             </article>
           ))}</div>
-        ) : <div className="empty-state">Todavía no hay pruebas para este mercado.</div>}
+        ) : <div className="empty-state">Todavía no hay pruebas para este mercado.</div>)}
+        {user?.id && user.role !== 'ADMIN' && <p className="evidence-intro">Las pruebas enviadas solo son visibles para el equipo revisor.</p>}
       </section>
 
       <section className="social-card glass" aria-labelledby="activity-title">
