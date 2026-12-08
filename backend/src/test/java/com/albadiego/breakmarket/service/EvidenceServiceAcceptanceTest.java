@@ -11,6 +11,7 @@ import com.albadiego.breakmarket.repository.BetRepository;
 import com.albadiego.breakmarket.repository.BetTicketRepository;
 import com.albadiego.breakmarket.repository.EvidenceRepository;
 import com.albadiego.breakmarket.repository.UserRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import com.albadiego.breakmarket.utils.enums.BetOptionStatus;
 import com.albadiego.breakmarket.utils.enums.BetState;
 import com.albadiego.breakmarket.utils.enums.EvidenceState;
@@ -52,6 +53,7 @@ class EvidenceServiceAcceptanceTest {
     @Mock private UserRepository userRepository;
     @Mock private BetOptionRepository betOptionRepository;
     @Mock private BetTicketRepository betTicketRepository;
+    @Mock private ApplicationEventPublisher eventPublisher;
 
     private EvidenceService service;
     private User reviewer;
@@ -66,7 +68,7 @@ class EvidenceServiceAcceptanceTest {
     void setUp() {
         JsonMapper mapper = JsonMapper.builder().build();
         service = new EvidenceService(evidenceRepository, betRepository, userRepository,
-                betOptionRepository, betTicketRepository, mapper, new PatchUtils(mapper));
+                betOptionRepository, betTicketRepository, mapper, new PatchUtils(mapper), eventPublisher);
 
         reviewer = new User();
         reviewer.setUuid(REVIEWER_UUID);

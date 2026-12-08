@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
+import org.springframework.context.ApplicationEventPublisher;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
@@ -56,6 +57,7 @@ class BetServiceAcceptanceTest {
     @Mock private UserRepository userRepository;
     @Mock private CoupleRepository coupleRepository;
     @Mock private PersonRepository personRepository;
+    @Mock private ApplicationEventPublisher eventPublisher;
 
     private BetService service;
     private Bet bet;
@@ -71,7 +73,7 @@ class BetServiceAcceptanceTest {
     void setUp() {
         JsonMapper mapper = JsonMapper.builder().build();
         service = new BetService(betRepository, betTicketRepository, userRepository,
-                coupleRepository, personRepository, mapper, new PatchUtils(mapper));
+                coupleRepository, personRepository, mapper, new PatchUtils(mapper), eventPublisher);
 
         user = new User();
         user.setUuid(USER_UUID);

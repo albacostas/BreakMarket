@@ -1,10 +1,8 @@
 package com.albadiego.breakmarket.controller;
 
-import com.albadiego.breakmarket.dto.BetDto;
 import com.albadiego.breakmarket.dto.CoupleDto;
 import com.albadiego.breakmarket.dto.CreateCoupleDto;
 import com.albadiego.breakmarket.exceptions.*;
-import com.albadiego.breakmarket.model.Couple;
 import com.albadiego.breakmarket.service.CoupleService;
 import com.fasterxml.jackson.annotation.JsonView;
 import io.swagger.v3.oas.annotations.Operation;
@@ -58,7 +56,7 @@ public class CoupleController {
     })
     @GetMapping(produces = MediaTypes.HAL_JSON_VALUE)
     @JsonView(CoupleDto.CoupleSummaryView.class)
-    public ResponseEntity<PagedModel<CoupleDto>> getCouples(
+    public ResponseEntity<PagedModel<EntityModel<CoupleDto>>> getCouples(
             @Parameter(description = "UUID del miembro de la pareja", example = "123e4567-e89b-12d3-a456-426614174000", required = false)
             @RequestParam(required = false) List<UUID> member,
             @Parameter(description = "Nombre del miembro de la pareja", example = "Juan", required = false)
@@ -87,12 +85,17 @@ public class CoupleController {
         );
 
         // Crear el objeto PagedModel a partir de los resultados
-        PagedModel<CoupleDto> response = PagedModel.of(
-                couples.getContent(),
+        PagedModel<EntityModel<CoupleDto>> response = PagedModel.of(
+                couples.getContent().stream().map(couple -> EntityModel.of(couple,
+                        linkTo(methodOn(CoupleController.class).getCoupleDetails(couple.uuid())).withSelfRel()))
+                        .toList(),
                 new PagedModel.PageMetadata(couples.getSize(), couples.getNumber(), couples.getTotalElements(), couples.getTotalPages())
         );
 
         // Añadir información de HATEOAS a la respuesta
+        response.add(linkTo(methodOn(CoupleController.class).getCouples(member, name, status, page, size, sort)).withSelfRel());
+        response.add(linkTo(methodOn(CoupleController.class).getCouples(null, null, null, 0, 10, List.of())).withRel(IanaLinkRelations.COLLECTION));
+        response.add(linkTo(methodOn(CoupleController.class).createCouple(null)).withRel("create"));
         if(couples.hasNext()) {
             response.add(linkTo(methodOn(CoupleController.class).getCouples(member, name, status, page + 1, size, sort)).withRel(IanaLinkRelations.NEXT));
         }
@@ -132,6 +135,10 @@ public class CoupleController {
         EntityModel<CoupleDto> response = EntityModel.of(couple);
 
         // Añadir información de HATEOAS
+        response.add(linkTo(methodOn(CoupleController.class).getCoupleDetails(uuid)).withSelfRel());
+        response.add(linkTo(methodOn(CoupleController.class).getCouples(null, null, null, 0, 10, List.of()))
+                .withRel(IanaLinkRelations.COLLECTION));
+        response.add(linkTo(methodOn(BetController.class).getBets(uuid, null, null, null, null, null, null, null, PageRequest.of(0, 10))).withRel("bets"));
 
         return ResponseEntity.ok(response);
     }
@@ -160,8 +167,12 @@ public class CoupleController {
         EntityModel<CoupleDto> response = EntityModel.of(couple);
 
         // Añadir información de HATEOAS
+        response.add(linkTo(methodOn(CoupleController.class).getCoupleDetails(couple.uuid())).withSelfRel());
+        response.add(linkTo(methodOn(CoupleController.class).getCouples(null, null, null, 0, 10, List.of())).withRel(IanaLinkRelations.COLLECTION));
 
-        return ResponseEntity.ok(response);
+        return ResponseEntity.created(linkTo(methodOn(CoupleController.class)
+                        .getCoupleDetails(couple.uuid())).toUri())
+                .body(response);
     }
 
     @Operation(
@@ -203,7 +214,8 @@ public class CoupleController {
         EntityModel<CoupleDto> response = EntityModel.of(couple);
 
         // Añadir información de HATEOAS
-
+        response.add(linkTo(methodOn(CoupleController.class).getCoupleDetails(uuid)).withSelfRel());
+        response.add(linkTo(methodOn(CoupleController.class).getCouples(null, null, null, 0, 10, List.of())).withRel(IanaLinkRelations.COLLECTION));
         return ResponseEntity.ok(response);
     };
 }

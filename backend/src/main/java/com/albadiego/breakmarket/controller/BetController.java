@@ -33,7 +33,6 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PostAuthorize;
@@ -83,7 +82,7 @@ public class BetController {
     })
     @GetMapping(produces = MediaTypes.HAL_JSON_VALUE)
     @JsonView(BetDto.BetDtoSummaryView.class)
-    public ResponseEntity<PagedModel<BetDto>> getBets(
+    public ResponseEntity<PagedModel<EntityModel<BetDto>>> getBets(
             @Parameter(description = "UUID de la pareja involucrada en la apuesta", example = "123e4567-e89b-12d3-a456-426614174000", required = false)
             @RequestParam(required = false) UUID coupleId,
             @Parameter(description = "UUID de una de las personas involucradas en la apuesta", example = "123e4567-e89b-12d3-a456-426614174000", required = false)
@@ -121,13 +120,17 @@ public class BetController {
         );
 
         // Crear el PagedModel para devolver información con HAL Forms
-        PagedModel<BetDto> response = PagedModel.of(
-                bets.getContent(),
+        PagedModel<EntityModel<BetDto>> response = PagedModel.of(
+                bets.getContent().stream().map(bet -> EntityModel.of(bet,
+                        linkTo(methodOn(BetController.class).getBetById(bet.uuid())).withSelfRel()))
+                        .toList(),
                 new PagedModel.PageMetadata(bets.getSize(), bets.getNumber(), bets.getTotalElements(), bets.getTotalPages())
         );
 
         // Añadir la información HATEOAS
-        response.add(entityLinks.linkToCollectionResource(BetDto.class).withSelfRel());
+        response.add(linkTo(methodOn(BetController.class).getBets(coupleId, personId, authorId, description,
+                type, state, startRange, endRange, pageable)).withSelfRel());
+        response.add(linkTo(methodOn(BetController.class).createBet(null, null)).withRel("create"));
         if(bets.hasNext()) {
             response.add(linkTo(methodOn(BetController.class).getBets(coupleId, personId, authorId, description, type, state, startRange, endRange,
                     PageRequest.of(
@@ -172,7 +175,7 @@ public class BetController {
             @ApiResponse(
                     responseCode = "200",
                     description = "Apuesta encontrada con éxito",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = BetDto.class))
+                    content = @Content(mediaType = "application/hal+json", schema = @Schema(implementation = BetDto.class))
             )
     })
     @GetMapping(path = "/{uuid}", produces = MediaTypes.HAL_JSON_VALUE)
@@ -190,6 +193,13 @@ public class BetController {
         // Añadir información de HATEOAS
         response.add(entityLinks.linkToItemResource(BetDto.class, uuid).withSelfRel());
         response.add(entityLinks.linkToCollectionResource(BetDto.class).withRel(IanaLinkRelations.COLLECTION));
+        response.add(linkTo(methodOn(BetController.class).getBetOptions(uuid)).withRel("options"));
+        response.add(linkTo(methodOn(BetController.class).getBetEvidence(uuid, null, null, null, null, 0, 10,
+                List.of())).withRel("evidence"));
+        response.add(linkTo(methodOn(BetController.class).getBetTickets(uuid, null, null, null, 0, 10,
+                List.of())).withRel("tickets"));
+        response.add(linkTo(methodOn(BetController.class).getBetOrders(uuid, null, null, null, null, null,
+                0, 10, List.of())).withRel("orders"));
 
         return ResponseEntity.ok(response);
     }
@@ -221,11 +231,13 @@ public class BetController {
 
         // Añadir la información HATEOAS
         response.add(entityLinks.linkToItemResource(BetDto.class, created.uuid()).withSelfRel());
-        response.add(linkTo(methodOn(BetController.class).createBetTicket(null, created.uuid(), null)).withRel("createBetTicket"));
-
-        return ResponseEntity.created(location(created.uuid()))
-                .headers(jsonHeaders())
-                .body(response);
+        response.add(entityLinks.linkToCollectionResource(BetDto.class).withRel(IanaLinkRelations.COLLECTION));
+        response.add(linkTo(methodOn(BetController.class).getBetOptions(created.uuid())).withRel("options"));
+        response.add(linkTo(methodOn(BetController.class).createBetTicket(null, created.uuid(), null))
+                .withRel("create-ticket"));
+        response.add(linkTo(methodOn(BetController.class).submitBetEvidence(null, created.uuid(), null))
+                .withRel("submit-evidence"));
+        return ResponseEntity.created(location(created.uuid())).body(response);
     }
 
     @Operation(
@@ -270,9 +282,12 @@ public class BetController {
 
         // Añadir información de HATEOAS
         response.add(entityLinks.linkToItemResource(BetDto.class, uuid).withSelfRel());
-        response.add(linkTo(methodOn(BetController.class).getBetTickets(uuid, null, null, null, 0, 10, Collections.emptyList())).withRel("createBetTicket"));
-
-        return ResponseEntity.ok().headers(jsonHeaders()).body(response);
+        response.add(linkTo(methodOn(BetController.class).getBetOptions(uuid)).withRel("options"));
+        if (bet.state() == com.albadiego.breakmarket.utils.enums.BetState.ACTIVE && bet.endDate() != null && bet.endDate().isAfter(java.time.Instant.now())) {
+            response.add(linkTo(methodOn(BetController.class).createBetTicket(null, uuid, null))
+                    .withRel("create-ticket"));
+        }
+        return ResponseEntity.ok(response);
     }
 
     @Operation(
@@ -290,7 +305,7 @@ public class BetController {
     })
     @GetMapping(path = "/{betUuid}/options", produces = MediaTypes.HAL_JSON_VALUE)
     @JsonView(BetOptionDto.BetOptionSummaryView.class)
-    public ResponseEntity<CollectionModel<BetOptionDto>> getBetOptions(
+    public ResponseEntity<CollectionModel<EntityModel<BetOptionDto>>> getBetOptions(
             @Parameter(description = "UUID de la apuesta", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
             @PathVariable UUID betUuid
     ) throws BetNotFoundException {
@@ -298,12 +313,16 @@ public class BetController {
         List<BetOptionDto> options = betService.findOptionsByBet(betUuid);
 
         // Crear el CollectionModel
-        CollectionModel<BetOptionDto> response = CollectionModel.of(options);
+        CollectionModel<EntityModel<BetOptionDto>> response = CollectionModel.of(options.stream()
+                .map(option -> EntityModel.of(option,
+                        linkTo(methodOn(BetController.class).getBetOption(betUuid, option.uuid())).withSelfRel()))
+                .toList());
 
         // Añadir información de HATEOAS
-        response.add(entityLinks.linkToItemResource(BetDto.class, betUuid).withSelfRel());
+        response.add(linkTo(methodOn(BetController.class).getBetOptions(betUuid)).withSelfRel());
+        response.add(entityLinks.linkToItemResource(BetDto.class, betUuid).withRel("parent"));
 
-        return ResponseEntity.ok().headers(jsonHeaders()).body(response);
+        return ResponseEntity.ok(response);
     }
 
     @Operation(
@@ -321,7 +340,7 @@ public class BetController {
     })
     @GetMapping(path = "/{betUuid}/evidence", produces = MediaTypes.HAL_JSON_VALUE)
     @JsonView(EvidenceDto.EvidenceSummaryView.class)
-    public ResponseEntity<PagedModel<EvidenceDto>> getBetEvidence(
+    public ResponseEntity<PagedModel<EntityModel<EvidenceDto>>> getBetEvidence(
             @Parameter(description = "UUID de la apuesta", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
             @PathVariable UUID betUuid,
             @Parameter(description = "Estado de la prueba", schema = @Schema(allowableValues = {"PENDING", "VALIDATED", "NOT_ACCEPTED"}), example = "PENDING", required = false)
@@ -360,13 +379,19 @@ public class BetController {
         );
 
         // Crear el PagedModel a partir de los resultados
-        PagedModel<EvidenceDto> response = PagedModel.of(
-                evidence.getContent(),
+        PagedModel<EntityModel<EvidenceDto>> response = PagedModel.of(
+                evidence.getContent().stream().map(item -> EntityModel.of(item,
+                        linkTo(methodOn(EvidenceController.class).getEvidence(item.uuid())).withSelfRel()))
+                        .toList(),
                 new PagedModel.PageMetadata(evidence.getSize(), evidence.getNumber(), evidence.getTotalElements(), evidence.getTotalPages())
 
         );
 
         // Añadir la información de HATEOAS
+        response.add(linkTo(methodOn(BetController.class).getBetEvidence(betUuid, state, optionUuid, dateStart, dateEnd, page, size, sort)).withSelfRel());
+        response.add(linkTo(methodOn(BetController.class).getBetById(betUuid)).withRel("parent"));
+        response.add(linkTo(methodOn(BetController.class).submitBetEvidence(null, betUuid, null))
+                .withRel("create"));
         if(evidence.hasNext()) {
             response.add(linkTo(methodOn(BetController.class).getBetEvidence(betUuid, state, optionUuid, dateStart, dateEnd, page + 1, size, sort)).withRel(IanaLinkRelations.NEXT));
         }
@@ -409,9 +434,12 @@ public class BetController {
         EntityModel<EvidenceDto> response = EntityModel.of(created);
 
         // Añadir la información de HATEOAS
+        response.add(linkTo(methodOn(EvidenceController.class).getEvidence(created.uuid())).withSelfRel());
+        response.add(linkTo(methodOn(BetController.class).getBetById(betUuid)).withRel("parent"));
+        response.add(linkTo(methodOn(BetController.class).getBetEvidence(betUuid, null, null, null, null, 0, 10, List.of())).withRel(IanaLinkRelations.COLLECTION));
 
-        return ResponseEntity.created(location(created.uuid()))
-                .headers(jsonHeaders())
+        return ResponseEntity.created(linkTo(methodOn(EvidenceController.class)
+                        .getEvidence(created.uuid())).toUri())
                 .body(response);
     }
 
@@ -421,12 +449,12 @@ public class BetController {
     )
     @ApiResponses(value = {
             @ApiResponse(
-                    responseCode = "202",
+                    responseCode = "200",
                     description = "Detalles de la opción obtenidos",
                     content = @Content(mediaType = "application/hal+json", schema = @Schema(implementation = BetOptionDto.class))
             )
     })
-    @GetMapping("/{betUuid}/options/{optionUuid}")
+    @GetMapping(path = "/{betUuid}/options/{optionUuid}", produces = MediaTypes.HAL_JSON_VALUE)
     @JsonView(BetOptionDto.BetOptionCompleteView.class)
     public ResponseEntity<EntityModel<BetOptionDto>> getBetOption(
             @Parameter(description = "UUID de la apuesta", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
@@ -441,8 +469,11 @@ public class BetController {
         EntityModel<BetOptionDto> response = EntityModel.of(option);
 
         // Añadir la información de HATEOAS
+        response.add(linkTo(methodOn(BetController.class).getBetOption(betUuid, optionUuid)).withSelfRel());
+        response.add(linkTo(methodOn(BetController.class).getBetOptions(betUuid)).withRel(IanaLinkRelations.COLLECTION));
+        response.add(linkTo(methodOn(BetController.class).getBetById(betUuid)).withRel("parent"));
 
-        return ResponseEntity.ok().headers(jsonHeaders()).body(response);
+        return ResponseEntity.ok(response);
     }
 
     @Operation(
@@ -460,7 +491,7 @@ public class BetController {
     })
     @GetMapping(path = "/{betUuid}/tickets", produces = MediaTypes.HAL_JSON_VALUE)
     @JsonView(BetTicketDto.BetTicketSummaryView.class)
-    public ResponseEntity<PagedModel<BetTicketDto>> getBetTickets(
+    public ResponseEntity<PagedModel<EntityModel<BetTicketDto>>> getBetTickets(
             @Parameter(description = "UUID de la apuesta", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
             @PathVariable UUID betUuid,
             @Parameter(description = "UUID de la opción que se busca", example = "123e4567-e89b-12d3-a456-426614174000", required = false)
@@ -492,12 +523,18 @@ public class BetController {
         );
 
         // Crear el PagedModel a partir de los resultados obtenidos
-        PagedModel<BetTicketDto> response = PagedModel.of(
-                tickets.getContent(),
+        PagedModel<EntityModel<BetTicketDto>> response = PagedModel.of(
+                tickets.getContent().stream().map(ticket -> EntityModel.of(ticket,
+                        linkTo(methodOn(BetController.class).getBetTicket(betUuid, ticket.uuid())).withSelfRel()))
+                        .toList(),
                 new PagedModel.PageMetadata(tickets.getSize(), tickets.getNumber(), tickets.getTotalElements(), tickets.getTotalPages())
         );
 
         // Añadir la información de HATEOAS
+        response.add(linkTo(methodOn(BetController.class).getBetTickets(betUuid, option, dateStart, dateEnd, page, size, sort)).withSelfRel());
+        response.add(linkTo(methodOn(BetController.class).getBetById(betUuid)).withRel("parent"));
+        response.add(linkTo(methodOn(BetController.class).createBetTicket(null, betUuid, null))
+                .withRel("create"));
         if(tickets.hasNext()) {
             response.add(linkTo(methodOn(BetController.class).getBetTickets(betUuid, option, dateStart, dateEnd, page + 1, size, sort)).withRel(IanaLinkRelations.NEXT));
         }
@@ -519,7 +556,7 @@ public class BetController {
     )
     @ApiResponses(value = {
             @ApiResponse(
-                    responseCode = "202",
+                    responseCode = "200",
                     description = "Detalles del ticket obtenidos",
                     content = @Content(mediaType = "application/hal+json", schema = @Schema(implementation = BetOptionDto.class))
             )
@@ -539,8 +576,11 @@ public class BetController {
         EntityModel<BetTicketDto> response = EntityModel.of(ticket);
 
         // Añadir la información de HATEOAS
+        response.add(linkTo(methodOn(BetController.class).getBetTicket(betUuid, ticketUuid)).withSelfRel());
+        response.add(linkTo(methodOn(BetController.class).getBetTickets(betUuid, null, null, null, 0, 10, List.of())).withRel(IanaLinkRelations.COLLECTION));
+        response.add(linkTo(methodOn(BetController.class).getBetById(betUuid)).withRel("parent"));
 
-        return ResponseEntity.ok().headers(jsonHeaders()).body(response);
+        return ResponseEntity.ok(response);
     }
 
     @Operation(
@@ -554,7 +594,7 @@ public class BetController {
                     content = @Content(mediaType = "application/hal+json", schema = @Schema(implementation = BetTicketDto.class))
             )
     })
-    @PostMapping(path = "/{betUuid}/tickets", produces = MediaTypes.HAL_JSON_VALUE)
+    @PostMapping(path = "/{betUuid}/tickets", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaTypes.HAL_JSON_VALUE)
     @JsonView(BetTicketDto.BetTicketCompleteView.class)
     public ResponseEntity<EntityModel<BetTicketDto>> createBetTicket(
             @AuthenticationPrincipal Jwt principal,
@@ -569,9 +609,11 @@ public class BetController {
         EntityModel<BetTicketDto> response = EntityModel.of(ticket);
 
         // Añadir información de HATEOAS
+        response.add(linkTo(methodOn(BetController.class).getBetTicket(betUuid, ticket.uuid())).withSelfRel());
+        response.add(linkTo(methodOn(BetController.class).getBetById(betUuid)).withRel("parent"));
+        response.add(linkTo(methodOn(BetController.class).getBetTickets(betUuid, null, null, null, 0, 10, List.of())).withRel(IanaLinkRelations.COLLECTION));
 
         return ResponseEntity.created(location(ticket.uuid()))
-                .headers(jsonHeaders())
                 .body(response);
     }
 
@@ -590,7 +632,7 @@ public class BetController {
     })
     @GetMapping(path = "/{betUuid}/orders", produces = MediaTypes.HAL_JSON_VALUE)
     @JsonView(BetOrderDto.BetOrderSummaryView.class)
-    public ResponseEntity<PagedModel<BetOrderDto>> getBetOrders(
+    public ResponseEntity<PagedModel<EntityModel<BetOrderDto>>> getBetOrders(
             @Parameter(description = "UUID de la apuesta", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
             @PathVariable UUID betUuid,
             @Parameter(description = "UUID de la opción que se busca", example = "123e4567-e89b-12d3-a456-426614174000", required = false)
@@ -628,12 +670,18 @@ public class BetController {
         );
 
         // Crear el PagedModel a partir de los resultados
-        PagedModel<BetOrderDto> response = PagedModel.of(
-                orders.getContent(),
+        PagedModel<EntityModel<BetOrderDto>> response = PagedModel.of(
+                orders.getContent().stream().map(order -> EntityModel.of(order,
+                        linkTo(methodOn(BetController.class).getBetOrders(betUuid, order.orderUUID()))
+                                .withSelfRel()))
+                        .toList(),
                 new PagedModel.PageMetadata(orders.getSize(), orders.getNumber(), orders.getTotalElements(), orders.getTotalPages())
         );
 
         // Añadir información de HATEOAS y paginación
+        response.add(linkTo(methodOn(BetController.class).getBetOrders(betUuid, option, orderType, orderStatus, dateStart, dateEnd, page, size, sort)).withSelfRel());
+        response.add(linkTo(methodOn(BetController.class).getBetById(betUuid)).withRel("parent"));
+        response.add(linkTo(methodOn(BetController.class).createBetOrder(null, betUuid, null)).withRel("create"));
         if(orders.hasNext()) {
             response.add(linkTo(methodOn(BetController.class).getBetOrders(betUuid, option, orderType, orderStatus, dateStart, dateEnd,page + 1, size, sort)).withRel(IanaLinkRelations.NEXT));
         }
@@ -676,9 +724,18 @@ public class BetController {
         EntityModel<BetOrderDto> response = EntityModel.of(order);
 
         // Añadir información de HATEOAS
+        response.add(linkTo(methodOn(BetController.class).getBetOrders(betUuid, orderUUID)).withSelfRel());
+        response.add(linkTo(methodOn(BetController.class).getBetOrders(betUuid, null, null, null, null, null, 0, 10, List.of())).withRel(IanaLinkRelations.COLLECTION));
+        response.add(linkTo(methodOn(BetController.class).getBetById(betUuid)).withRel("parent"));
+        if (order.status() == BetOrderStatus.PENDING) {
+            response.add(linkTo(methodOn(BetController.class).deleteBetOrder(betUuid, orderUUID)).withRel("delete"));
+        }
+        if (order.ticket() != null) {
+            response.add(linkTo(methodOn(BetController.class).getBetTicket(betUuid, order.ticket()))
+                    .withRel("ticket"));
+        }
 
-        return ResponseEntity.ok().headers(jsonHeaders())
-                .body(response);
+        return ResponseEntity.ok(response);
     }
 
     @Operation(
@@ -708,10 +765,15 @@ public class BetController {
         EntityModel<BetOrderDto> response = EntityModel.of(order);
 
         // Añadir información de HATEOAS
-        // TODO - Dependiendo de si se ha completado o no, devuelve el enlace al pedido creado
+        response.add(linkTo(methodOn(BetController.class).getBetOrders(betUuid, order.orderUUID()))
+                .withSelfRel());
+        response.add(linkTo(methodOn(BetController.class).getBetById(betUuid)).withRel("parent"));
+        if (order.ticket() != null) {
+            response.add(linkTo(methodOn(BetController.class).getBetTicket(betUuid, order.ticket()))
+                    .withRel("ticket"));
+        }
 
         return ResponseEntity.created(location(order.orderUUID()))
-                .headers(jsonHeaders())
                 .body(response);
     }
 
@@ -732,14 +794,7 @@ public class BetController {
             @Parameter(description = "UUID del pedido", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
             @PathVariable UUID orderUUID ) throws BetNotFoundException, BetOrderNotFoundException, BetOrderAlreadyExecutedException {
         betOrderService.delete(betUuid, orderUUID);
-        return ResponseEntity.noContent()
-                .headers(jsonHeaders()).build();
-    }
-
-    private static HttpHeaders jsonHeaders() {
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        return headers;
+        return ResponseEntity.noContent().build();
     }
 
     private static URI location(UUID uuid) {

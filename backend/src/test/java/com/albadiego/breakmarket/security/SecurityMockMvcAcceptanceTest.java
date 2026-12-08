@@ -104,8 +104,8 @@ class SecurityMockMvcAcceptanceTest {
         user = user(USER_UUID, "user", "user@example.com", UserRole.USER);
         admin = user(ADMIN_UUID, "admin", "admin@example.com", UserRole.ADMIN);
 
-        when(userRepository.findByEmailIgnoreCase("user@example.com")).thenReturn(Optional.of(user));
-        when(userRepository.findByEmailIgnoreCase("admin@example.com")).thenReturn(Optional.of(admin));
+        when(userRepository.findBySub("auth0|user")).thenReturn(Optional.of(user));
+        when(userRepository.findBySub("auth0|admin")).thenReturn(Optional.of(admin));
 
         mockMvc = MockMvcBuilders.webAppContextSetup(context)
                 .apply(springSecurity())
@@ -342,8 +342,9 @@ class SecurityMockMvcAcceptanceTest {
 
         @Bean
         UserAuthorization userAuthorization(UserRepository userRepository,
-                                           EvidenceRepository evidenceRepository) {
-            return new UserAuthorization(userRepository, evidenceRepository);
+                                           EvidenceRepository evidenceRepository,
+                                           BetOrderRepository betOrderRepository) {
+            return new UserAuthorization(userRepository, evidenceRepository, betOrderRepository);
         }
 
         @Bean
@@ -359,9 +360,10 @@ class SecurityMockMvcAcceptanceTest {
                                         BetOptionRepository betOptionRepository,
                                         BetTicketRepository betTicketRepository,
                                         ObjectMapper mapper,
-                                        PatchUtils patchUtils) {
+                                        PatchUtils patchUtils,
+                                        ApplicationEventPublisher eventPublisher) {
             return new EvidenceService(evidenceRepository, betRepository, userRepository,
-                    betOptionRepository, betTicketRepository, mapper, patchUtils);
+                    betOptionRepository, betTicketRepository, mapper, patchUtils, eventPublisher);
         }
 
         @Bean

@@ -45,16 +45,21 @@ public class BetTicketService {
     private final BetTicketRepository ticketRepository;
     private final ApplicationEventPublisher eventPublisher;
 
-    @PostAuthorize("@userAuthorization.authorize(authentication.principal, returnObject.userUuid)")
+    @PostAuthorize("hasRole('ADMIN') or @userAuthorization.authorize(authentication.principal, returnObject.userUuid)")
     public BetTicketDto findById(UUID betUUID, UUID ticketUUID) throws BetNotFoundException, BetTicketNotFoundException {
         // Comprobar que existe la apuesta especificada
         betRepository.findById(betUUID)
                 .orElseThrow(() -> new BetNotFoundException(betUUID));
 
-        return ticketRepository.findById(ticketUUID).map(BetTicketDto::from)
+        BetTicket ticket = ticketRepository.findById(ticketUUID)
                 .orElseThrow(() -> new BetTicketNotFoundException(ticketUUID));
+        if (!ticket.getBet().getUuid().equals(betUUID)) {
+            throw new BetTicketNotFoundException(ticketUUID);
+        }
+        return BetTicketDto.from(ticket);
     }
 
+    @PreAuthorize("hasRole('ADMIN') or @userAuthorization.authorize(authentication.principal, #userUuid)")
     public List<BetTicketDto> findTicketsByUser(UUID userUuid) {
         return ticketRepository.findByUserUuid(userUuid).stream()
                 .map(BetTicketDto::from)
@@ -87,15 +92,17 @@ public class BetTicketService {
     @Transactional
     public BetTicketDto create(UUID betUuid, CreateBetTicketDto createBetTicketDto, UUID userUuid) throws BetNotFoundException, BetOptionNotFoundException, BetClosedException, InvalidBetTicketQuantityException, NotEnoughCoinsException {
         // Comprobar que la apuesta existe
-        Bet bet = requireBet(betUuid);
-
-        // Comprobar que el usuario existe (identidad tomada del JWT, no del body)
-        User user = requireUser(userUuid);
+        Bet bet = betRepository.findByIdForUpdate(betUuid)
+                .orElseThrow(() -> new BetNotFoundException(betUuid));
 
         // Bloquear la opción para que dos compras concurrentes no se pisen al
         // actualizar el pool (sin necesidad de migración ni @Version)
         BetOption selectedOption = optionRepository.findByIdForUpdate(createBetTicketDto.optionUUID())
                 .orElseThrow(() -> new BetOptionNotFoundException(createBetTicketDto.optionUUID()));
+
+        // Bloquea el saldo después del mercado/opción para mantener un orden de bloqueo común.
+        User user = userRepository.findByIdForUpdate(userUuid)
+                .orElseThrow(() -> new UserNotFoundException(userUuid));
 
         // Comprobar que la opción pertenece a la apuesta
         if(selectedOption.getBet() == null
@@ -171,6 +178,7 @@ public class BetTicketService {
     }
 
     @Transactional
+    @PreAuthorize("hasRole('ADMIN')")
     public BetTicketDto resolve(UUID uuid, String state) {
         if (state == null || state.isBlank()) {
             throw new IllegalArgumentException("State is required");
@@ -195,8 +203,9 @@ public class BetTicketService {
         }
 
         if (targetState == TicketState.REDEEMED) {
+            BigDecimal rate = ticket.getOption().getCurrentRate();
             BigDecimal payout = BigDecimal.valueOf(ticket.getQuantity())
-                    .multiply(BigDecimal.valueOf(ticket.getRate()))
+                    .multiply(rate)
                     .setScale(2, RoundingMode.HALF_UP);
             User user = ticket.getUser();
             user.setCoins(user.getCoins().add(payout));

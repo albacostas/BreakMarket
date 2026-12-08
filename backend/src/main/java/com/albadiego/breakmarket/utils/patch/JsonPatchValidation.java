@@ -17,8 +17,8 @@ public class JsonPatchValidation {
         List<String> invalidOperations = new ArrayList<>();
 
         for(Map<String, Object> change: changes){
-            // Obtener la operación
-            String operation = change.get("op").toString();
+            Object rawOperation = change.get("op");
+            String operation = rawOperation == null ? "" : rawOperation.toString();
 
             if(!validOperations.contains(operation)){
                 invalidOperations.add(operation);
@@ -32,8 +32,8 @@ public class JsonPatchValidation {
         List<String> invalidPaths = new ArrayList<>();
 
         for(Map<String, Object> change: changes){
-            // Obtener la operación
-            String path = change.get("path").toString();
+            Object rawPath = change.get("path");
+            String path = rawPath == null ? "" : rawPath.toString();
 
             if(!validPaths.contains(path)){
                 invalidPaths.add(path);
@@ -47,15 +47,16 @@ public class JsonPatchValidation {
         List<List<String>> invalidStates = new ArrayList<>();
 
         for(Map<String, Object> change: changes){
-            // Obtener el valor
-            String value = change.get("value").toString();
-            String path = change.get("path").toString();
+            Object rawValue = change.get("value");
+            Object rawPath = change.get("path");
+            String value = rawValue == null ? "" : rawValue.toString();
+            String path = rawPath == null ? "" : rawPath.toString();
 
             // Comprobar si el campo es del estado a validar
             if(path.equals(field)){
                 // Comprobar si el estado es válido
                 try {
-                    T state = Enum.valueOf(type, value);
+                    Enum.valueOf(type, value.toUpperCase(java.util.Locale.ROOT));
                 } catch (IllegalArgumentException e) {
                     // Si no es válido, añadirlo a la lista
                     invalidStates.add(List.of(path, value));
@@ -70,9 +71,10 @@ public class JsonPatchValidation {
         List<List<String>> invalidDates = new ArrayList<>();
 
         for(Map<String, Object> change: changes){
-            // Obtener el valor
-            String value = change.get("value").toString();
-            String path = change.get("path").toString();
+            Object rawValue = change.get("value");
+            Object rawPath = change.get("path");
+            String value = rawValue == null ? "" : rawValue.toString();
+            String path = rawPath == null ? "" : rawPath.toString();
 
             // Comprobar si el campo es de la fecha a validar
             if(fields.contains(path)){

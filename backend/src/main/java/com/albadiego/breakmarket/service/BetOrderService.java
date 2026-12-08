@@ -41,7 +41,7 @@ public class BetOrderService {
     private final BetTicketRepository ticketRepository;
     private final BetOrderRepository betOrderRepository;
 
-    @PostAuthorize("@userAuthorization.authorize(authentication.principal, returnObject.userUUID)")
+    @PostAuthorize("hasRole('ADMIN') or @userAuthorization.authorize(authentication.principal, returnObject.userUUID)")
     public BetOrderDto findById(UUID betUUID, UUID orderUUID) throws BetNotFoundException, BetOrderNotFoundException {
         // Comprobar que existe la apuesta a la que pertenece el pedido
         boolean existsBet = betRepository.existsById(betUUID);
@@ -60,12 +60,13 @@ public class BetOrderService {
         return order;
     }
 
+    @PreAuthorize("hasRole('ADMIN') or @userAuthorization.authorize(authentication.principal, #userUuid)")
     public List<BetOrderDto> findByUser(UUID userUuid) {
         requireUser(userUuid);
         return betOrderRepository.findByUser_Uuid(userUuid).stream().map(BetOrderDto::from).toList();
     }
 
-    // Solo usuarios autenticados
+    @PreAuthorize("hasRole('ADMIN')")
     public Page<BetOrderDto> findByBet(
             UUID betUuid,
             UUID option,
@@ -80,12 +81,14 @@ public class BetOrderService {
 
         // Crear una Specification que combine los parámetros que no sean nulos de todos los posibles
         Specification<BetOrder> optionFilter = BetOrderSpecification.orderOptionEquals(option);
+        Specification<BetOrder> betFilter = BetOrderSpecification.orderBetUuidEquals(betUuid);
         Specification<BetOrder> orderTypeFilter = BetOrderSpecification.orderTypeEquals(orderType);
         Specification<BetOrder> orderStatusFilter = BetOrderSpecification.orderStatusEquals(orderStatus);
         Specification<BetOrder> orderDateStartFilter = BetOrderSpecification.orderDateStarts(dateStart);
         Specification<BetOrder> orderDateEndFilter = BetOrderSpecification.orderDateEnds(dateEnd);
 
-        Specification<BetOrder> specification = Specification.where(optionFilter)
+        Specification<BetOrder> specification = Specification.where(betFilter)
+                .and(optionFilter)
                 .and(orderTypeFilter)
                 .and(orderStatusFilter)
                 .and(orderDateStartFilter)
@@ -101,25 +104,19 @@ public class BetOrderService {
     @Transactional
     public BetOrderDto create(UUID betUUID, UUID userUUID, CreateBetOrderDto createBetOrderDto) throws BetNotFoundException, UserNotFoundException, BetOptionNotFoundException, BetClosedException {
         // Comprobar que la apuesta existe
-        Bet bet = requireBet(betUUID);
+        Bet bet = betRepository.findByIdForUpdate(betUUID)
+                .orElseThrow(() -> new BetNotFoundException(betUUID));
 
-        // La identidad del usuario sale del JWT, nunca del cuerpo de la petición.
-        // Se bloquea para que dos pedidos concurrentes no gasten las mismas monedas.
-        User user = userRepository.findByIdForUpdate(userUUID)
-                .orElseThrow(() -> new UserNotFoundException(userUUID));
-
-        // Comprobar que la opción existe dentro de la apuesta
-        BetOption selectedOption = null;
-        for (BetOption option: bet.getBetOptions()) {
-            if(option.getUuid().equals(createBetOrderDto.optionUUID())) {
-                selectedOption = option;
-                break;
-            }
-        }
-
-        if(selectedOption == null) {
+        BetOption selectedOption = betOptionRepository.findByIdForUpdate(createBetOrderDto.optionUUID())
+                .orElseThrow(() -> new BetOptionNotFoundException(createBetOrderDto.optionUUID()));
+        if (selectedOption.getBet() == null || !bet.getUuid().equals(selectedOption.getBet().getUuid())) {
             throw new BetOptionNotFoundException(createBetOrderDto.optionUUID());
         }
+
+        // La identidad del usuario sale del JWT, nunca del cuerpo de la petición.
+        // Los bloqueos siguen el mismo orden que en las compras directas.
+        User user = userRepository.findByIdForUpdate(userUUID)
+                .orElseThrow(() -> new UserNotFoundException(userUUID));
 
         // Comprobar que el estado de la Bet es OPEN
         if(!bet.getState().equals(BetState.ACTIVE)) {
@@ -173,6 +170,9 @@ public class BetOrderService {
         // Bloquear apuesta, opción y usuario para que la ejecución sea atómica
         Bet managedBet = betRepository.findByIdForUpdate(bet.getUuid())
                 .orElseThrow(() -> new BetNotFoundException(bet.getUuid()));
+        if (managedBet.getState() != BetState.ACTIVE || managedBet.getEndDate() == null || !managedBet.getEndDate().isAfter(Instant.now())) {
+            throw new BetClosedException(managedBet.getUuid());
+        }
         BetOption managedOption = betOptionRepository.findByIdForUpdate(option.getUuid())
                 .orElseThrow(() -> new BetOptionNotFoundException(option.getUuid()));
         User managedUser = userRepository.findByIdForUpdate(user.getUuid())
@@ -181,9 +181,6 @@ public class BetOrderService {
         // El coste del ticket son las fichas apostadas (quantity)
         BigDecimal totalAmount = BigDecimal.valueOf(order.getQuantity());
         if (managedUser.getCoins().compareTo(totalAmount) < 0) {
-            // Update the order status
-            order.setStatus(BetOrderStatus.FAILED);
-            order.setErrorMessage("El usuario no tiene monedas suficientes para ejecutar el pedido");
             throw new NotEnoughCoinsException(managedUser.getCoins(), totalAmount);
         }
 
@@ -234,7 +231,7 @@ public class BetOrderService {
     }
 
     @Transactional
-    @PostAuthorize("@userAuthorization.authorize(authentication.principal, returnObject.userUUID)")
+    @PreAuthorize("hasRole('ADMIN') or @userAuthorization.authorizeOrderOwner(authentication.principal, #orderUUID)")
     public BetOrderDto delete(UUID betUUID, UUID orderUUID) throws BetNotFoundException, BetOrderNotFoundException, BetOrderAlreadyExecutedException {
         // Comprobar que existe la apuesta indicada
         Bet bet = betRepository.findById(betUUID)

@@ -69,12 +69,12 @@ public class EvidenceSpecification {
     public static Specification<Evidence> dateRangeStarts(LocalDate dateStart) {
         return (root, query, builder) -> dateStart == null
                 ? builder.conjunction()
-                : builder.greaterThanOrEqualTo(root.get("submittedDate"), dateStart.atStartOfDay(ZoneId.of("Europe/Madrid")));
+                : builder.greaterThanOrEqualTo(root.get("submittedDate"), dateStart.atStartOfDay(ZoneId.of("Europe/Madrid")).toInstant());
     }
 
     public static Specification<Evidence> dateRangeEnds(LocalDate dateEnds) {
         return (root, query, builder) -> dateEnds == null
                 ? builder.conjunction()
-                : builder.lessThanOrEqualTo(root.get("submittedDate"), dateEnds.atStartOfDay(ZoneId.of("Europe/Madrid")));
+                : builder.lessThan(root.get("submittedDate"), dateEnds.plusDays(1).atStartOfDay(ZoneId.of("Europe/Madrid")).toInstant());
     }
 }

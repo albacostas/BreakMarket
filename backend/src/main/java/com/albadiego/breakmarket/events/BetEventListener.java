@@ -1,5 +1,6 @@
 package com.albadiego.breakmarket.events;
 
+import com.albadiego.breakmarket.exceptions.BetClosedException;
 import com.albadiego.breakmarket.exceptions.NotEnoughCoinsException;
 import com.albadiego.breakmarket.model.BetOption;
 import com.albadiego.breakmarket.model.BetOrder;
@@ -8,7 +9,6 @@ import com.albadiego.breakmarket.service.BetOrderService;
 import com.albadiego.breakmarket.utils.enums.BetOrderStatus;
 import com.albadiego.breakmarket.utils.enums.BetOrderType;
 import lombok.RequiredArgsConstructor;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -21,7 +21,6 @@ public class BetEventListener {
     private final BetOrderRepository betOrderRepository;
     private final BetOrderService betOrderService;
 
-    @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void whenBetRateUpdated(BetRateUpdatedEvent event) {
         // Obtener la lista de pedidos de apuesta para este evento
@@ -52,7 +51,11 @@ public class BetEventListener {
                     // Comprar la posición por el precio actual
                     betOrderService.buyPosition(order.getBet(), updatedOption, order.getUser(), order);
                 } catch (NotEnoughCoinsException e) {
-                    // buyPosition deja el pedido marcado como FAILED; se persiste abajo
+                    order.setStatus(BetOrderStatus.FAILED);
+                    order.setErrorMessage("El usuario no tiene monedas suficientes para ejecutar el pedido");
+                } catch (BetClosedException e) {
+                    order.setStatus(BetOrderStatus.FAILED);
+                    order.setErrorMessage("La apuesta ha cerrado antes de poder completar el pedido");
                 }
                 // El pedido se ejecuta fuera de una transacción abierta: hay que guardarlo explícitamente
                 betOrderRepository.save(order);
@@ -60,7 +63,6 @@ public class BetEventListener {
         }
     }
 
-    @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void whenBetClosedEventListener(BetClosedEvent event) {
         // Obtener la lista de pedidos para esta apuesta
@@ -68,8 +70,11 @@ public class BetEventListener {
 
         // Cancelarlos todos por haberse cerrado la apuesta
         for (BetOrder order : orders) {
-            order.setStatus(BetOrderStatus.FAILED);
-            order.setErrorMessage("La apuesta ha cerrado antes de poder completar el pedido");
+            if (order.getStatus() == BetOrderStatus.PENDING) {
+                order.setStatus(BetOrderStatus.FAILED);
+                order.setResolvedDate(event.updateDate());
+                order.setErrorMessage("La apuesta ha cerrado antes de poder completar el pedido");
+            }
         }
 
         // El listener se ejecuta fuera de la transacción original: persistir los cambios

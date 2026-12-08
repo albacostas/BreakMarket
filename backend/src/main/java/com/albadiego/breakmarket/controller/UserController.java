@@ -22,6 +22,7 @@ import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.hateoas.EntityModel;
+import org.springframework.hateoas.CollectionModel;
 import org.springframework.hateoas.IanaLinkRelations;
 import org.springframework.hateoas.MediaTypes;
 import org.springframework.hateoas.PagedModel;
@@ -29,6 +30,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
@@ -63,7 +65,7 @@ public class UserController {
     })
     @GetMapping(produces = MediaTypes.HAL_JSON_VALUE)
     @JsonView(UserDto.UserSummaryView.class)
-    public ResponseEntity<PagedModel<UserDto>> getAllUsers(
+    public ResponseEntity<PagedModel<EntityModel<UserDto>>> getAllUsers(
             @Parameter(description = "Nombre de usuario", example = "alba_costas", required = false)
             @RequestParam(required = false) String username,
 
@@ -78,13 +80,17 @@ public class UserController {
         );
 
         // Crear el objeto PagedModel a partir de los resultados
-        PagedModel<UserDto> response = PagedModel.of(
-                users.getContent(),
+        PagedModel<EntityModel<UserDto>> response = PagedModel.of(
+                users.getContent().stream().map(user -> EntityModel.of(user,
+                        linkTo(methodOn(UserController.class).getUserDetails(user.uuid())).withSelfRel()))
+                        .toList(),
                 new PagedModel.PageMetadata(users.getSize(), users.getNumber(), users.getTotalElements(), users.getTotalPages())
 
         );
 
         // Añadir información de HATEOAS
+        response.add(linkTo(methodOn(UserController.class).getAllUsers(username, pageable)).withSelfRel());
+        response.add(linkTo(methodOn(UserController.class).getAllUsers(null, PageRequest.of(0, 10))).withRel(IanaLinkRelations.COLLECTION));
         if(users.hasNext()) {
             response.add(linkTo(methodOn(UserController.class).getAllUsers(
                     username,
@@ -149,6 +155,10 @@ public class UserController {
         EntityModel<UserDto> response = EntityModel.of(user);
 
         // Añadir información de HATEOAS
+        response.add(linkTo(methodOn(UserController.class).getUserDetails(uuid)).withSelfRel());
+        response.add(linkTo(methodOn(UserController.class).getAllUsers(null, PageRequest.of(0, 10))).withRel(IanaLinkRelations.COLLECTION));
+        response.add(linkTo(methodOn(UserController.class).getUserTickets(null, uuid)).withRel("tickets"));
+        response.add(linkTo(methodOn(UserController.class).getUserOrders(null, uuid)).withRel("orders"));
 
         return ResponseEntity.ok(response);
     }
@@ -162,14 +172,15 @@ public class UserController {
             @ApiResponse(
                     responseCode = "200",
                     description = "Tickets obtenidos con éxito",
-                    content = @Content(mediaType = "application/json", array = @ArraySchema(
+                    content = @Content(mediaType = "application/hal+json", array = @ArraySchema(
                             schema = @Schema(implementation = BetTicketDto.class)
                     ))
             ),
             @ApiResponse(responseCode = "403", description = "El usuario autenticado no puede consultar los tickets de otro usuario")
     })
-    @GetMapping("/{uuid}/tickets")
-    public ResponseEntity<List<BetTicketDto>> getUserTickets(
+    @GetMapping(path = "/{uuid}/tickets", produces = MediaTypes.HAL_JSON_VALUE)
+    @JsonView(BetTicketDto.BetTicketSummaryView.class)
+    public ResponseEntity<CollectionModel<EntityModel<BetTicketDto>>> getUserTickets(
             @AuthenticationPrincipal Jwt principal,
             @Parameter(description = "UUID del usuario", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
             @PathVariable UUID uuid
@@ -178,7 +189,20 @@ public class UserController {
         if (!currentUser.uuid().equals(uuid) && currentUser.role() != UserRole.ADMIN) {
             throw new AccessDeniedException("Solo puedes consultar tus propios tickets");
         }
-        return ResponseEntity.ok(betTicketService.findTicketsByUser(uuid));
+        // Obtener los tickets del usuario
+        List<EntityModel<BetTicketDto>> tickets = betTicketService.findTicketsByUser(uuid).stream()
+                .map(ticket -> EntityModel.of(ticket,
+                        linkTo(methodOn(BetController.class).getBetTicket(ticket.betUuid(), ticket.uuid()))
+                                .withSelfRel()))
+                .toList();
+
+        // Crear el objeto CollectionModel
+        CollectionModel<EntityModel<BetTicketDto>> response = CollectionModel.of(tickets);
+
+        // Añadir información de HATEOAS
+        response.add(linkTo(methodOn(UserController.class).getUserTickets(principal, uuid)).withSelfRel());
+
+        return ResponseEntity.ok(response);
     }
 
     @Operation(
@@ -189,14 +213,15 @@ public class UserController {
             @ApiResponse(
                     responseCode = "200",
                     description = "Pedidos obtenidos con éxito",
-                    content = @Content(mediaType = "application/json", array = @ArraySchema(
+                    content = @Content(mediaType = "application/hal+json", array = @ArraySchema(
                             schema = @Schema(implementation = BetOrderDto.class)
                     ))
             ),
             @ApiResponse(responseCode = "403", description = "El usuario autenticado no puede consultar los pedidos de otro usuario")
     })
-    @GetMapping("/{uuid}/orders")
-    public ResponseEntity<List<BetOrderDto>> getUserOrders(
+    @GetMapping(path = "/{uuid}/orders", produces = MediaTypes.HAL_JSON_VALUE)
+    @JsonView(BetOrderDto.BetOrderSummaryView.class)
+    public ResponseEntity<CollectionModel<EntityModel<BetOrderDto>>> getUserOrders(
             @AuthenticationPrincipal Jwt principal,
             @Parameter(description = "UUID del usuario", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
             @PathVariable UUID uuid
@@ -205,6 +230,21 @@ public class UserController {
         if (!currentUser.uuid().equals(uuid) && currentUser.role() != UserRole.ADMIN) {
             throw new AccessDeniedException("Solo puedes consultar tus propios pedidos");
         }
-        return ResponseEntity.ok(betOrderService.findByUser(uuid));
+        // Obtener la lista de pedidos
+        List<EntityModel<BetOrderDto>> orders = betOrderService.findByUser(uuid).stream()
+                .map(order -> EntityModel.of(order,
+                        linkTo(methodOn(BetController.class).getBetById(order.betUUID())).withRel("bet"),
+                        linkTo(methodOn(BetController.class).getBetOrders(order.betUUID(), order.orderUUID()))
+                                .withSelfRel()))
+                .toList();
+
+        // Crear el objeto CollectionModel
+        CollectionModel<EntityModel<BetOrderDto>> response = CollectionModel.of(orders);
+
+        // Añadir información de HATEOAS
+        response.add(linkTo(methodOn(UserController.class).getUserOrders(principal, uuid)).withSelfRel());
+
+
+        return ResponseEntity.ok(response);
     }
 }

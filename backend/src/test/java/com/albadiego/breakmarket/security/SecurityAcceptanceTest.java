@@ -7,6 +7,7 @@ import com.albadiego.breakmarket.model.BetOption;
 import com.albadiego.breakmarket.model.Evidence;
 import com.albadiego.breakmarket.model.User;
 import com.albadiego.breakmarket.repository.BetOptionRepository;
+import com.albadiego.breakmarket.repository.BetOrderRepository;
 import com.albadiego.breakmarket.repository.BetRepository;
 import com.albadiego.breakmarket.repository.BetTicketRepository;
 import com.albadiego.breakmarket.repository.EvidenceRepository;
@@ -22,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -152,6 +154,19 @@ class SecurityAcceptanceTest {
     }
 
     @Test
+    void userCannotDeleteAnotherUsersEvidence() {
+        authenticate("USER", "user@example.com");
+        when(userRepository.findBySub("auth0|user")).thenReturn(Optional.of(user(
+                UUID.randomUUID(), "user", UserRole.USER)));
+        when(evidenceRepository.findById(EVIDENCE_UUID)).thenReturn(Optional.of(pendingEvidence()));
+
+        assertThatThrownBy(() -> evidenceService.delete(EVIDENCE_UUID))
+                .isInstanceOf(AccessDeniedException.class);
+
+        verify(evidenceRepository, never()).delete(any(Evidence.class));
+    }
+
+    @Test
     void userCannotReadUserDetails() {
         authenticate("USER", "user@example.com");
 
@@ -262,9 +277,15 @@ class SecurityAcceptanceTest {
         }
 
         @Bean
+        BetOrderRepository betOrderRepository() {
+            return mock(BetOrderRepository.class);
+        }
+
+        @Bean
         UserAuthorization userAuthorization(UserRepository userRepository,
-                                           EvidenceRepository evidenceRepository) {
-            return new UserAuthorization(userRepository, evidenceRepository);
+                                           EvidenceRepository evidenceRepository,
+                                           BetOrderRepository betOrderRepository) {
+            return new UserAuthorization(userRepository, evidenceRepository, betOrderRepository);
         }
 
         @Bean
@@ -280,9 +301,10 @@ class SecurityAcceptanceTest {
                                         BetOptionRepository betOptionRepository,
                                         BetTicketRepository betTicketRepository,
                                         ObjectMapper mapper,
-                                        PatchUtils patchUtils) {
+                                        PatchUtils patchUtils,
+                                        ApplicationEventPublisher eventPublisher) {
             return new EvidenceService(evidenceRepository, betRepository, userRepository,
-                    betOptionRepository, betTicketRepository, mapper, patchUtils);
+                    betOptionRepository, betTicketRepository, mapper, patchUtils, eventPublisher);
         }
     }
 }

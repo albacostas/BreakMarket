@@ -22,6 +22,17 @@ public class BetOrderSpecification {
         };
     }
 
+    public static Specification<BetOrder> orderBetUuidEquals(UUID betUUID) {
+        return (root, query, builder) -> {
+            if(betUUID == null) {
+                return builder.conjunction();
+            }
+            else{
+                return builder.equal(root.get("bet").get("uuid"), betUUID);
+            }
+        };
+    }
+
     public static Specification<BetOrder> orderTypeEquals(BetOrderType orderType) {
         return (root, query, builder) -> {
             if(orderType == null) {
@@ -39,7 +50,7 @@ public class BetOrderSpecification {
                 return builder.conjunction();
             }
             else{
-                return builder.equal(root.get("orderStatus"), orderStatus);
+                return builder.equal(root.get("status"), orderStatus);
             }
         };
     }
@@ -61,7 +72,7 @@ public class BetOrderSpecification {
                 return builder.conjunction();
             }
             else{
-                return builder.lessThanOrEqualTo(root.get("createdDate"), date.atStartOfDay(ZoneId.of("Europe/Madrid")).toInstant());
+                return builder.lessThan(root.get("createdDate"), date.plusDays(1).atStartOfDay(ZoneId.of("Europe/Madrid")).toInstant());
             }
         };
     }

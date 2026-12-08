@@ -16,6 +16,7 @@ public class CorsConfig implements WebMvcConfigurer {
                         "https://*.app.github.dev"
                 )
                 .allowedMethods("GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS")
-                .allowedHeaders("*");
+                .allowedHeaders("*")
+                .exposedHeaders("Location", "Retry-After");
     }
 }

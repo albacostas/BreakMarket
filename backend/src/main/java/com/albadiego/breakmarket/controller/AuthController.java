@@ -11,11 +11,16 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import lombok.AllArgsConstructor;
 import org.springframework.hateoas.MediaTypes;
+import org.springframework.hateoas.EntityModel;
+import org.springframework.hateoas.server.mvc.WebMvcLinkBuilder;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.linkTo;
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.methodOn;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -36,14 +41,21 @@ public class AuthController {
     })
     @GetMapping(path = "/me", produces = MediaTypes.HAL_JSON_VALUE)
     @JsonView(UserDto.UserPrivateView.class)
-    public UserDto me(@AuthenticationPrincipal Jwt principal) {
+    public EntityModel<UserDto> me(@AuthenticationPrincipal Jwt principal) {
         Auth0Claims.requireSubject(principal);
-        return userService.syncOAuthUser(
+        UserDto user = userService.syncOAuthUser(
                 principal.getSubject(),
                 Auth0Claims.requireVerifiedEmail(principal),
                 principal.getClaimAsString("https://breakmarket-api/name"),
                 principal.getClaimAsString("https://breakmarket-api/nickname"),
                 Auth0Claims.requireRole(principal)
         );
+        return EntityModel.of(user)
+                .add(linkTo(methodOn(AuthController.class).me(null))
+                        .withSelfRel())
+                .add(linkTo(methodOn(UserController.class)
+                        .getUserTickets(null, user.uuid())).withRel("tickets"))
+                .add(linkTo(methodOn(UserController.class)
+                        .getUserOrders(null, user.uuid())).withRel("orders"));
     }
 }

@@ -93,7 +93,9 @@ class BetTicketServiceAcceptanceTest {
         no = option(NO_UUID, new BigDecimal("2.0000"), 1);        bet.setBetOptions(List.of(yes, no));
 
         when(betRepository.findById(BET_UUID)).thenReturn(Optional.of(bet));
+        when(betRepository.findByIdForUpdate(BET_UUID)).thenReturn(Optional.of(bet));
         when(userRepository.findById(JWT_USER_UUID)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdForUpdate(JWT_USER_UUID)).thenReturn(Optional.of(user));
         when(optionRepository.findByIdForUpdate(any(UUID.class))).thenAnswer(invocation -> {
             UUID uuid = invocation.getArgument(0);
             return bet.getBetOptions().stream()

@@ -95,6 +95,7 @@ public class ImageService {
         return toDto(repository.save(image));
     }
 
+    @PreAuthorize("hasRole('ADMIN') or @userAuthorization.authorizeEvidenceAuthor(authentication.principal, #resourceId)")
     public List<ImageDto> getImages(UUID resourceId) throws EvidenceNotFoundException {
         evidenceRepository.findById(resourceId)
                 .orElseThrow(() -> new EvidenceNotFoundException(resourceId));
@@ -105,6 +106,7 @@ public class ImageService {
                 .toList();
     }
 
+    @PreAuthorize("hasRole('ADMIN') or @userAuthorization.authorizeEvidenceAuthor(authentication.principal, #evidenceId)")
     public ImageDto getImage(UUID evidenceId, UUID imageId) {
         Evidence evidence = evidenceRepository.findById(evidenceId)
                 .orElseThrow(() -> new EvidenceNotFoundException(evidenceId));

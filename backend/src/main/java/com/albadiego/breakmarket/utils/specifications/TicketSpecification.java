@@ -4,7 +4,7 @@ import com.albadiego.breakmarket.model.BetTicket;
 import org.springframework.data.jpa.domain.Specification;
 
 import java.time.LocalDate;
-import java.time.ZoneOffset;
+import java.time.ZoneId;
 import java.util.UUID;
 
 public class TicketSpecification {
@@ -29,12 +29,12 @@ public class TicketSpecification {
     public static Specification<BetTicket> ticketDateRangeStarts(LocalDate date) {
         return (root, query, builder) -> date == null
                 ? builder.conjunction()
-                : builder.greaterThanOrEqualTo(root.get("createdDate"), date.atStartOfDay(ZoneOffset.UTC).toInstant());
+                : builder.greaterThanOrEqualTo(root.get("createdDate"), date.atStartOfDay(ZoneId.of("Europe/Madrid")).toInstant());
     }
 
     public static Specification<BetTicket> ticketDateRangeEnds(LocalDate date) {
         return (root, query, builder) -> date == null
                 ? builder.conjunction()
-                : builder.lessThanOrEqualTo(root.get("createdDate"), date.atStartOfDay(ZoneOffset.UTC).toInstant());
+                : builder.lessThan(root.get("createdDate"), date.plusDays(1).atStartOfDay(ZoneId.of("Europe/Madrid")).toInstant());
     }
 }

@@ -5,6 +5,7 @@ import com.albadiego.breakmarket.dto.EvidenceDto;
 import com.albadiego.breakmarket.exceptions.*;
 import com.albadiego.breakmarket.model.*;
 import com.albadiego.breakmarket.repository.*;
+import com.albadiego.breakmarket.events.BetClosedEvent;
 import com.albadiego.breakmarket.utils.enums.*;
 import com.albadiego.breakmarket.utils.patch.JsonPatchValidation;
 import com.albadiego.breakmarket.utils.specifications.EvidenceSpecification;
@@ -13,7 +14,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
-import org.springframework.security.access.prepost.PostAuthorize;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,6 +41,7 @@ public class EvidenceService {
     private final BetTicketRepository betTicketRepository;
     private final ObjectMapper mapper;
     private final PatchUtils patchUtils;
+    private final ApplicationEventPublisher eventPublisher;
 
     @PreAuthorize("hasRole('ADMIN')")
     public Page<EvidenceDto> findAll(
@@ -92,12 +94,13 @@ public class EvidenceService {
         requireBet(betUuid);
 
         // Crear una Specification que combine los parámetros que no sean nulos de todos los posibles
+        Specification<Evidence> betFilter = EvidenceSpecification.evidenceBetUuidEquals(betUuid);
         Specification<Evidence> stateFilter = EvidenceSpecification.evidenceStateEquals(state);
         Specification<Evidence> optionFilter = EvidenceSpecification.optionUuidEquals(optionUuid);
         Specification<Evidence> dateStartFilter = EvidenceSpecification.dateRangeStarts(dateStart);
         Specification<Evidence> dateEndFilter = EvidenceSpecification.dateRangeEnds(dateEnd);
 
-        Specification<Evidence> specification = Specification.where(stateFilter)
+        Specification<Evidence> specification = Specification.where(betFilter)
                 .and(stateFilter)
                 .and(optionFilter)
                 .and(dateStartFilter)
@@ -114,6 +117,13 @@ public class EvidenceService {
         Bet bet = requireBet(betUuid);
         User author = requireUser(authorUuid);
         BetOption option = requireOption(createEvidenceDto.optionUUID());
+        if (option.getBet() == null || !betUuid.equals(option.getBet().getUuid())) {
+            throw new BetOptionNotFoundException(createEvidenceDto.optionUUID());
+        }
+        if (bet.getState() != BetState.ACTIVE || bet.getEndDate() == null
+                || !bet.getEndDate().isAfter(Instant.now())) {
+            throw new BetClosedException(betUuid);
+        }
 
         Evidence evidence = new Evidence();
         evidence.setBet(bet);
@@ -205,7 +215,7 @@ public class EvidenceService {
                     : BigDecimal.ONE;
             option.setCurrentRate(winningRate);
 
-            // Pagar a todos los compradores de los tickets ganadores: quantity * cuota decimal
+            // Aplicar la cuota final del mercado a todos los tickets ganadores.
             for(BetTicket winner : winnerOptions){
                 winner.setState(TicketState.REDEEMED);
                 winner.setResolvedDate(resolvedDate);
@@ -230,11 +240,15 @@ public class EvidenceService {
             }
         }
 
-        return EvidenceDto.from(evidenceRepository.save(evidence));
+        Evidence savedEvidence = evidenceRepository.save(evidence);
+        if (savedEvidence.getState() == EvidenceState.VALIDATED) {
+            eventPublisher.publishEvent(new BetClosedEvent(savedEvidence.getBet().getUuid(), resolvedDate));
+        }
+        return EvidenceDto.from(savedEvidence);
     }
 
     @Transactional
-    @PostAuthorize("@userAuthorization.authorizeEvidenceDelete(authentication.principal, #uuid)")
+    @PreAuthorize("hasRole('ADMIN') or @userAuthorization.authorizeEvidenceDelete(authentication.principal, #uuid)")
     public void delete(UUID uuid) throws EvidenceNotFoundException, EvidenceAlreadyReviewedException {
         // Comprobar que existe la prueba indicada
         Evidence evidence = evidenceRepository.findById(uuid)

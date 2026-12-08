@@ -34,7 +34,7 @@ public class UserService {
     private final ObjectMapper mapper;
     private final PatchUtils patchUtils;
 
-    // Solo usuarios autenticados
+    @PreAuthorize("hasRole('ADMIN')")
     public Page<UserDto> findAllUsers(String username, Pageable page) {
         // Crear el filtro de personas por nombre
         Specification<User> usernameFilter = UserSpecification.userUsernameEquals(username);
@@ -56,9 +56,9 @@ public class UserService {
     }
 
     public UserDto currentUser(Jwt principal) {
+        String sub = Auth0Claims.requireSubject(principal);
         String email = Auth0Claims.requireVerifiedEmail(principal);
-        String sub = principal.getSubject();
-        return userRepository.findByEmailIgnoreCase(email)
+        return userRepository.findBySub(sub)
                 .map(UserDto::from)
                 .orElseGet(() -> syncOAuthUser(
                         sub,
@@ -122,6 +122,7 @@ public class UserService {
     }
 
     @Transactional
+    @PreAuthorize("hasRole('ADMIN') or @userAuthorization.authorize(authentication.principal, #uuid)")
     public UserDto updateUser(UUID uuid, List<Map<String, Object>> changes) throws UserNotFoundException, UnsupportedPatchPathException {
         // Buscar el usuario en la base de datos
         User user = userRepository.findById(uuid).orElseThrow( () -> new UserNotFoundException(uuid) );
@@ -150,4 +151,3 @@ public class UserService {
         return UserDto.from(userRepository.save(user));
     }
 }
-

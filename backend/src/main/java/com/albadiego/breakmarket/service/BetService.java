@@ -4,27 +4,22 @@ import com.albadiego.breakmarket.dto.*;
 import com.albadiego.breakmarket.exceptions.*;
 import com.albadiego.breakmarket.model.Bet;
 import com.albadiego.breakmarket.model.BetOption;
-import com.albadiego.breakmarket.model.BetTicket;
 import com.albadiego.breakmarket.model.Couple;
-import com.albadiego.breakmarket.model.Person;
 import com.albadiego.breakmarket.model.User;
 import com.albadiego.breakmarket.repository.BetRepository;
 import com.albadiego.breakmarket.repository.BetTicketRepository;
 import com.albadiego.breakmarket.repository.CoupleRepository;
 import com.albadiego.breakmarket.repository.PersonRepository;
 import com.albadiego.breakmarket.repository.UserRepository;
+import com.albadiego.breakmarket.events.BetClosedEvent;
 import com.albadiego.breakmarket.utils.enums.*;
-import com.albadiego.breakmarket.utils.patch.JsonPatch;
-import com.albadiego.breakmarket.utils.patch.JsonPatchOperation;
 import com.albadiego.breakmarket.utils.patch.JsonPatchValidation;
 import com.albadiego.breakmarket.utils.specifications.BetSpecification;
 import lombok.AllArgsConstructor;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
-import org.springframework.security.access.prepost.PostAuthorize;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,7 +27,6 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -54,8 +48,10 @@ public class BetService {
     private final PersonRepository personRepository;
     private final JsonMapper mapper;
     private final PatchUtils patchUtils;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
+    @PreAuthorize("permitAll()")
     public int closeExpiredBets() {
         List<Bet> expiredBets = betRepository.findByStateAndEndDateBefore(
                 BetState.ACTIVE.name(), Instant.now());
@@ -65,6 +61,7 @@ public class BetService {
         }
 
         betRepository.saveAll(expiredBets);
+        expiredBets.forEach(bet -> eventPublisher.publishEvent(new BetClosedEvent(bet.getUuid(), Instant.now())));
         return expiredBets.size();
     }
 
@@ -93,7 +90,7 @@ public class BetService {
         bet.setDescription(dto.description());
         bet.setState(BetState.ACTIVE);
         bet.setStartDate(Instant.now());
-        bet.setEndDate(dto.endDate().atStartOfDay(ZoneId.of("Europe/Madrid")).toInstant());
+        bet.setEndDate(dto.endDate().plusDays(1).atStartOfDay(ZoneId.of("Europe/Madrid")).minusNanos(1).toInstant());
 
         // Crear las opciones dependiendo del tipo de apuesta
         if(type.equals(BetType.DATE)) {
@@ -200,7 +197,7 @@ public class BetService {
     }
 
     @Transactional
-    @PostAuthorize("@userAuthorization.authorize(authentication.principal, returnObject.creatorUuid)")
+    @PreAuthorize("@userAuthorization.authorize(authentication.principal, #creatorUUID)")
     public BetDto updateBet(UUID creatorUUID, UUID uuid, List<Map<String, Object>> changes) throws BetNotFoundException, UnsupportedPatchPathException, InvalidEnumStateException, BetClosedException, UserIsNotResourceCreator {
         // Buscar la apuesta dentro de la base de datos por UUID
         Bet bet = betRepository.findById(uuid).orElseThrow(() -> new BetNotFoundException(uuid));
@@ -244,12 +241,17 @@ public class BetService {
 
         // Aplicar los cambios del DTO al objeto cargado de la BD. Solo se puede modificar la descripción y el estado
         bet.setDescription(updatedDto.description());
+        boolean closedNow = updatedDto.state() == BetState.CLOSED && bet.getState() == BetState.ACTIVE;
         if (updatedDto.state() != null) {
             bet.setState(updatedDto.state());
         }
 
         // Guardar la entidad cargada para no perder sus relaciones ni fechas
-        return BetDto.from(betRepository.save(bet));
+        Bet saved = betRepository.save(bet);
+        if (closedNow) {
+            eventPublisher.publishEvent(new BetClosedEvent(saved.getUuid(), Instant.now()));
+        }
+        return BetDto.from(saved);
     }
 
     @PreAuthorize("permitAll()")
@@ -272,7 +274,7 @@ public class BetService {
         Specification<Bet> typeFilter = BetSpecification.betTypeEquals(type);
         Specification<Bet> stateFilter = BetSpecification.betStateEquals(state);
         Specification<Bet> startDateFilter = BetSpecification.betRangeStart(rangeStart);
-        Specification<Bet> endDateFilter = BetSpecification.betRangeStart(rangeEnd);
+        Specification<Bet> endDateFilter = BetSpecification.betRangeEnd(rangeEnd);
 
         Specification<Bet> specification = Specification.where(coupleFilter)
                 .and(descriptionFilter)

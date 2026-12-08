@@ -1,11 +1,9 @@
 package com.albadiego.breakmarket.controller;
 
-import com.albadiego.breakmarket.dto.BetDto;
 import com.albadiego.breakmarket.dto.CreatePersonDto;
 import com.albadiego.breakmarket.dto.PersonDto;
 import com.albadiego.breakmarket.exceptions.*;
 import com.albadiego.breakmarket.service.PersonService;
-import com.fasterxml.jackson.annotation.JsonView;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
@@ -20,9 +18,9 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.hateoas.EntityModel;
-import org.springframework.hateoas.IanaLinkRelations;
 import org.springframework.hateoas.MediaTypes;
 import org.springframework.hateoas.PagedModel;
+import org.springframework.hateoas.IanaLinkRelations;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -54,7 +52,7 @@ public class PersonController {
             )
     })
     @GetMapping(produces = MediaTypes.HAL_JSON_VALUE)
-    public ResponseEntity<PagedModel<PersonDto>> getAllPeople(
+    public ResponseEntity<PagedModel<EntityModel<PersonDto>>> getAllPeople(
             @Parameter(description = "Nombre de la persona", example = "Alba", required = false)
             @RequestParam(required = false) String fullName,
 
@@ -77,12 +75,17 @@ public class PersonController {
         );
 
         // Obtener el objeto PagedModel a partir del resultado
-        PagedModel<PersonDto> response = PagedModel.of(
-                people.getContent(),
+        PagedModel<EntityModel<PersonDto>> response = PagedModel.of(
+                people.getContent().stream().map(person -> EntityModel.of(person,
+                        linkTo(methodOn(PersonController.class).getPersonDetails(person.uuid())).withSelfRel()))
+                        .toList(),
                 new PagedModel.PageMetadata(people.getSize(), people.getNumber(), people.getTotalElements(), people.getTotalPages())
         );
 
         // Añadir información de HATEOAS
+        response.add(linkTo(methodOn(PersonController.class).getAllPeople(fullName, page, size, sort)).withSelfRel());
+        response.add(linkTo(methodOn(PersonController.class).getAllPeople(null, 0, 10, List.of())).withRel(IanaLinkRelations.COLLECTION));
+        response.add(linkTo(methodOn(PersonController.class).createPerson(null)).withRel("create"));
         if(people.hasNext()) {
             response.add(linkTo(methodOn(PersonController.class).getAllPeople(fullName, page + 1, size, sort)).withRel(IanaLinkRelations.NEXT));
         }
@@ -121,6 +124,9 @@ public class PersonController {
         EntityModel<PersonDto> response = EntityModel.of(person);
 
         // Añadir información de HATEOAS
+        response.add(linkTo(methodOn(PersonController.class).getPersonDetails(uuid)).withSelfRel());
+        response.add(linkTo(methodOn(PersonController.class).getAllPeople(null, 0, 10, List.of())).withRel(IanaLinkRelations.COLLECTION));
+        response.add(linkTo(methodOn(CoupleController.class).getCouples(List.of(uuid), null, null, 0, 10, List.of())).withRel("couples"));
 
         return ResponseEntity.ok(response);
     }
@@ -148,7 +154,8 @@ public class PersonController {
         EntityModel<PersonDto> response = EntityModel.of(person);
 
         // Añadir información de HATEOAS
-
-        return ResponseEntity.ok(response);
+        response.add(linkTo(methodOn(PersonController.class).getPersonDetails(person.uuid())).withSelfRel());
+        response.add(linkTo(methodOn(PersonController.class).getAllPeople(null, 0, 10, List.of())).withRel(IanaLinkRelations.COLLECTION));
+        return ResponseEntity.created(linkTo(methodOn(PersonController.class).getPersonDetails(person.uuid())).toUri()).body(response);
     }
 }

@@ -17,6 +17,7 @@ import com.albadiego.breakmarket.repository.UserRepository;
 import com.albadiego.breakmarket.utils.enums.*;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.core.annotation.Order;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,6 +28,7 @@ import java.time.temporal.ChronoUnit;
 
 @Component
 @Order(1)
+//@Profile("development")
 public class SeedInitialData implements CommandLineRunner {
 
     private final BetRepository betRepository;

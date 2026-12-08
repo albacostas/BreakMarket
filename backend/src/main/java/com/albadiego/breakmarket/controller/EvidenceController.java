@@ -19,28 +19,22 @@ import lombok.RequiredArgsConstructor;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.hateoas.EntityModel;
+import org.springframework.hateoas.CollectionModel;
 import org.springframework.hateoas.IanaLinkRelations;
 import org.springframework.hateoas.MediaTypes;
 import org.springframework.hateoas.PagedModel;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PostAuthorize;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.time.LocalDate;
-import java.util.Date;
 import java.net.URI;
 import java.util.List;
 import java.util.Map;
@@ -74,7 +68,7 @@ public class EvidenceController {
     })
     @GetMapping(produces = MediaTypes.HAL_JSON_VALUE)
     @JsonView(EvidenceDto.EvidenceSummaryView.class)
-    public ResponseEntity<PagedModel<EvidenceDto>> getAllEvidences(
+    public ResponseEntity<PagedModel<EntityModel<EvidenceDto>>> getAllEvidences(
             @Parameter(description = "Estado de la prueba", schema = @Schema(allowableValues = {"PENDING", "VALIDATED", "NOT_ACCEPTED"}), example = "PENDING", required = false)
             @RequestParam(required = false) String state,
             @Parameter(description = "UUID de la apuesta asociada a las pruebas", example = "123e4567-e89b-12d3-a456-426614174000", required = false)
@@ -106,12 +100,16 @@ public class EvidenceController {
         );
 
         // Obtener el objeto PagedModel a partir de los resultados anteriores
-        PagedModel<EvidenceDto> response = PagedModel.of(
-                evidence.getContent(),
+        PagedModel<EntityModel<EvidenceDto>> response = PagedModel.of(
+                evidence.getContent().stream().map(item -> EntityModel.of(item,
+                        linkTo(methodOn(EvidenceController.class).getEvidence(item.uuid())).withSelfRel()))
+                        .toList(),
                 new PagedModel.PageMetadata(evidence.getSize(), evidence.getNumber(), evidence.getTotalElements(), evidence.getTotalPages())
         );
 
         // Añadir información de HATEOAS
+        response.add(linkTo(methodOn(EvidenceController.class).getAllEvidences(state, betID, authorID, description, startRange, endRange, pageable)).withSelfRel());
+        response.add(linkTo(methodOn(EvidenceController.class).getAllEvidences(null, null, null, null, null, null, PageRequest.of(0, 10))).withRel(IanaLinkRelations.COLLECTION));
         if(evidence.hasNext()) {
             response.add(linkTo(methodOn(EvidenceController.class).getAllEvidences(state, betID, authorID, description, startRange, endRange,
                     PageRequest.of(
@@ -144,8 +142,7 @@ public class EvidenceController {
                     ))).withRel(IanaLinkRelations.LAST));
         }
 
-        return ResponseEntity.ok().headers(jsonHeaders())
-                .body(response);
+        return ResponseEntity.ok(response);
     }
 
     @Operation(
@@ -172,8 +169,17 @@ public class EvidenceController {
         EntityModel<EvidenceDto> response = EntityModel.of(evidence);
 
         // Añadir información de HATEOAS
+        response.add(linkTo(methodOn(EvidenceController.class).getEvidence(uuid)).withSelfRel());
+        response.add(linkTo(methodOn(EvidenceController.class).getAllEvidences(null, null, null, null, null, null, PageRequest.of(0, 10))).withRel(IanaLinkRelations.COLLECTION));
+        response.add(linkTo(methodOn(BetController.class).getBetById(evidence.betUuid())).withRel("bet"));
+        response.add(linkTo(methodOn(EvidenceController.class).getImages(uuid)).withRel("images"));
+        response.add(linkTo(methodOn(EvidenceController.class).createUpload(uuid, null)).withRel("upload-url"));
+        if (evidence.state() == com.albadiego.breakmarket.utils.enums.EvidenceState.PENDING) {
+            response.add(linkTo(methodOn(EvidenceController.class).reviewEvidence(null, uuid, List.of())).withRel("review"));
+            response.add(linkTo(methodOn(EvidenceController.class).deleteEvidence(uuid)).withRel("delete"));
+        }
 
-        return ResponseEntity.ok().headers(jsonHeaders()).body(response);
+        return ResponseEntity.ok(response);
     }
 
     @Operation(
@@ -182,7 +188,7 @@ public class EvidenceController {
     )
     @ApiResponses(value = {
             @ApiResponse(
-                    responseCode = "202",
+                    responseCode = "200",
                     description = "Prueba actualizada con éxito",
                     content = @Content(mediaType = "application/hal+json", schema = @Schema(implementation = EvidenceDto.class))
             )
@@ -217,8 +223,10 @@ public class EvidenceController {
         EntityModel<EvidenceDto> response = EntityModel.of(evidence);
 
         // Añadir información de HATEOAS
-
-        return ResponseEntity.ok().headers(jsonHeaders()).body(response);
+        response.add(linkTo(methodOn(EvidenceController.class).getEvidence(uuid)).withSelfRel());
+        response.add(linkTo(methodOn(BetController.class).getBetById(evidence.betUuid())).withRel("bet"));
+        response.add(linkTo(methodOn(EvidenceController.class).getImages(uuid)).withRel("images"));
+        return ResponseEntity.ok(response);
     }
 
     @Operation(
@@ -231,13 +239,12 @@ public class EvidenceController {
                     description = "Prueba eliminada con éxito"
             )
     })
-    @DeleteMapping("/{uuid}")
+    @DeleteMapping(path = "/{uuid}", produces = MediaTypes.HAL_JSON_VALUE)
     public ResponseEntity<Void> deleteEvidence(
             @Parameter(description = "UUID de la prueba", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
             @PathVariable UUID uuid) throws EvidenceNotFoundException, EvidenceAlreadyReviewedException {
         evidenceService.delete(uuid);
-        return ResponseEntity.noContent()
-                .headers(jsonHeaders()).build();
+        return ResponseEntity.noContent().build();
     }
 
     @Operation(
@@ -248,21 +255,28 @@ public class EvidenceController {
             @ApiResponse(
                     responseCode = "200",
                     description = "URL de subida generada con éxito",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ImageUploadResponseDto.class))
+                    content = @Content(mediaType = "application/hal+json", schema = @Schema(implementation = ImageUploadResponseDto.class))
             )
     })
-    @PostMapping(path = "/{uuid}/upload-urls", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ImageUploadResponseDto> createUpload(
+    @PostMapping(path = "/{uuid}/upload-urls", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaTypes.HAL_JSON_VALUE)
+    public ResponseEntity<EntityModel<ImageUploadResponseDto>> createUpload(
             @Parameter(description = "UUID de la prueba a la que se adjuntará la imagen", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
             @PathVariable UUID uuid,
             @Valid @RequestBody UploadImageRequestDto request
     ) throws EvidenceNotFoundException{
-        // Crear la nueva prueba
-        ImageUploadResponseDto response = imageService.createUpload(uuid, request.filename(), request.contentType());
+        // Crear la petición de subida de imágenes
+        ImageUploadResponseDto upload = imageService.createUpload(uuid, request.filename(), request.contentType());
 
-        return ResponseEntity.ok()
-                .headers(jsonHeaders())
-                .body(response);
+        // Obtener el objeto EntityModel
+        EntityModel<ImageUploadResponseDto> response = EntityModel.of(upload);
+
+        // Añadir información de HATEOAS
+        response.add(linkTo(methodOn(EvidenceController.class).createUpload(uuid, null)).withSelfRel());
+        response.add(linkTo(methodOn(EvidenceController.class).confirmUpload(uuid, null)).withRel("confirm"));
+        response.add(linkTo(methodOn(EvidenceController.class).getImages(uuid)).withRel("images"));
+        response.add(linkTo(methodOn(EvidenceController.class).getEvidence(uuid)).withRel("evidence"));
+
+        return ResponseEntity.ok(response);
     }
 
     @Operation(
@@ -273,15 +287,16 @@ public class EvidenceController {
             @ApiResponse(
                     responseCode = "201",
                     description = "Imagen registrada con éxito",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ImageDto.class))
+                    content = @Content(mediaType = "application/hal+json", schema = @Schema(implementation = ImageDto.class))
             )
     })
-    @PostMapping("/{uuid}/images")
-    public ResponseEntity<ImageDto> confirmUpload(
+    @PostMapping(path = "/{uuid}/images", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaTypes.HAL_JSON_VALUE)
+    public ResponseEntity<EntityModel<ImageDto>> confirmUpload(
             @Parameter(description = "UUID de la prueba", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
             @PathVariable UUID uuid,
             @Valid @RequestBody ConfirmRequestDto request
     ) throws EvidenceNotFoundException, InvalidImageConfirmationException {
+        // Crear la confirmación de subida de imágenes
         ImageDto imagen = imageService.confirmUpload(
                 uuid,
                 request.imageId(),
@@ -291,7 +306,16 @@ public class EvidenceController {
 
         );
 
-        return ResponseEntity.created(location(imagen.id())).body(imagen);
+        // Crear el objeto EntityModel
+        EntityModel<ImageDto> response = EntityModel.of(imagen);
+
+        // Añadir información de HATEOAS
+        response.add(linkTo(methodOn(EvidenceController.class).getImage(uuid, imagen.id())).withSelfRel());
+        response.add(linkTo(methodOn(EvidenceController.class).getImages(uuid)).withRel(IanaLinkRelations.COLLECTION));
+        response.add(linkTo(methodOn(EvidenceController.class).getEvidence(uuid)).withRel("evidence"));
+        response.add(linkTo(methodOn(EvidenceController.class).deleteImage(uuid, imagen.id())).withRel("delete"));
+
+        return ResponseEntity.created(location(imagen.id())).body(response);
     }
 
     @Operation(
@@ -302,17 +326,32 @@ public class EvidenceController {
             @ApiResponse(
                     responseCode = "200",
                     description = "Imágenes obtenidas con éxito",
-                    content = @Content(mediaType = "application/json", array = @ArraySchema(
+                    content = @Content(mediaType = "application/hal+json", array = @ArraySchema(
                             schema = @Schema(implementation = ImageDto.class)
                     ))
             ),
     })
-    @GetMapping("/{uuid}/images")
-    public ResponseEntity<List<ImageDto>> getImages(
+    @GetMapping(path = "/{uuid}/images", produces = MediaTypes.HAL_JSON_VALUE)
+    public ResponseEntity<CollectionModel<EntityModel<ImageDto>>> getImages(
             @Parameter(description = "UUID de la prueba", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
             @PathVariable UUID uuid
     ) throws EvidenceNotFoundException {
-        return ResponseEntity.ok(imageService.getImages(uuid));
+        // Obtener las imágenes del servicio
+        List<EntityModel<ImageDto>> images = imageService.getImages(uuid).stream()
+                .map(image -> EntityModel.of(image,
+                        linkTo(methodOn(EvidenceController.class).getImage(uuid, image.id())).withSelfRel(),
+                        linkTo(methodOn(EvidenceController.class).deleteImage(uuid, image.id())).withRel("delete")))
+                .toList();
+
+        // Crear el objeto CollectionModel
+        CollectionModel<EntityModel<ImageDto>> response = CollectionModel.of(images);
+
+        // Añadir información de HATEOAS
+        response.add(linkTo(methodOn(EvidenceController.class).getImages(uuid)).withSelfRel());
+        response.add(linkTo(methodOn(EvidenceController.class).getEvidence(uuid)).withRel("evidence"));
+        response.add(linkTo(methodOn(EvidenceController.class).createUpload(uuid, null)).withRel("upload-url"));
+
+        return ResponseEntity.ok(response);
     }
 
     @Operation(
@@ -323,17 +362,29 @@ public class EvidenceController {
             @ApiResponse(
                     responseCode = "200",
                     description = "Imagen obtenida con éxito",
-                    content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = ImageDto.class))
+                    content = @Content(mediaType = "application/hal+json", schema = @Schema(implementation = ImageDto.class))
             ),
     })
-    @GetMapping("/{uuid}/images/{imageUUID}")
-    public ResponseEntity<ImageDto> getImage(
+    @GetMapping(path = "/{uuid}/images/{imageUUID}", produces = MediaTypes.HAL_JSON_VALUE)
+    public ResponseEntity<EntityModel<ImageDto>> getImage(
             @Parameter(description = "UUID de la prueba", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
             @PathVariable UUID uuid,
             @Parameter(description = "UUID de la imagen", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
             @PathVariable UUID imageUUID
     ) throws EvidenceNotFoundException, ImageNotFoundException {
-        return ResponseEntity.ok(imageService.getImage(uuid, imageUUID));
+        // Obtener la imagen solicitada
+        ImageDto image = imageService.getImage(uuid, imageUUID);
+
+        // Crear el objeto EntityModel
+        EntityModel<ImageDto> response = EntityModel.of(image);
+
+        // Añadir información de HATEOAS
+        response.add(linkTo(methodOn(EvidenceController.class).getImage(uuid, imageUUID)).withSelfRel());
+        response.add(linkTo(methodOn(EvidenceController.class).getImages(uuid)).withRel(IanaLinkRelations.COLLECTION));
+        response.add(linkTo(methodOn(EvidenceController.class).getEvidence(uuid)).withRel("evidence"));
+        response.add(linkTo(methodOn(EvidenceController.class).deleteImage(uuid, imageUUID)).withRel("delete"));
+
+        return ResponseEntity.ok(response);
     }
 
     @Operation(
@@ -357,12 +408,6 @@ public class EvidenceController {
         imageService.deleteImage(uuid, imageUUID);
 
         return ResponseEntity.noContent().build();
-    }
-
-    private static HttpHeaders jsonHeaders() {
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        return headers;
     }
 
     private static URI location(UUID uuid) {

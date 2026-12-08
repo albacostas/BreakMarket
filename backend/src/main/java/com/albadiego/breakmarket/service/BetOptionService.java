@@ -3,18 +3,14 @@ package com.albadiego.breakmarket.service;
 import com.albadiego.breakmarket.dto.BetOptionDto;
 import com.albadiego.breakmarket.exceptions.BetNotFoundException;
 import com.albadiego.breakmarket.exceptions.BetOptionNotFoundException;
-import com.albadiego.breakmarket.model.Bet;
 import com.albadiego.breakmarket.model.BetOption;
 import com.albadiego.breakmarket.repository.BetOptionRepository;
 import com.albadiego.breakmarket.repository.BetRepository;
 import com.albadiego.breakmarket.repository.BetTicketRepository;
-import com.albadiego.breakmarket.utils.enums.BetOptionStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
-import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -42,7 +38,11 @@ public class BetOptionService {
             throw new BetNotFoundException(betUuid);
         }
 
-        return optionRepository.findById(optionUuid).map(BetOptionDto::from)
+        BetOption option = optionRepository.findById(optionUuid)
                 .orElseThrow(() -> new BetOptionNotFoundException(optionUuid));
+        if (option.getBet() == null || !option.getBet().getUuid().equals(betUuid)) {
+            throw new BetOptionNotFoundException(optionUuid);
+        }
+        return BetOptionDto.from(option);
     }
 }

@@ -1,7 +1,6 @@
 package com.albadiego.breakmarket.utils.specifications;
 
 import com.albadiego.breakmarket.model.Bet;
-import org.springframework.cglib.core.Local;
 import org.springframework.data.jpa.domain.Specification;
 
 import java.time.LocalDate;
@@ -88,6 +87,6 @@ public class BetSpecification {
     public static Specification<Bet> betRangeEnd(LocalDate endDate) {
         return (root, query, builder) -> endDate == null
                 ? builder.conjunction()
-                : builder.lessThanOrEqualTo(root.get("startDate"), endDate.atStartOfDay(ZoneId.of("Europe/Madrid")).toInstant());
+                : builder.lessThan(root.get("startDate"), endDate.plusDays(1).atStartOfDay(ZoneId.of("Europe/Madrid")).toInstant());
     }
 }
