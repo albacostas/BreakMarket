@@ -54,7 +54,7 @@ public class BetService {
     @PreAuthorize("permitAll()")
     public int closeExpiredBets() {
         List<Bet> expiredBets = betRepository.findByStateAndEndDateBefore(
-                BetState.ACTIVE.name(), Instant.now());
+                BetState.ACTIVE, Instant.now());
 
         for (Bet bet : expiredBets) {
             bet.setState(BetState.CLOSED);

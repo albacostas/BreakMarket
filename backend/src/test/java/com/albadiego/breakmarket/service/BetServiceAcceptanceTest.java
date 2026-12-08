@@ -181,7 +181,7 @@ class BetServiceAcceptanceTest {
         future.setEndDate(Instant.now().plusSeconds(3600));
 
         // El repositorio solo devuelve las ACTIVE con endDate pasada
-        when(betRepository.findByStateAndEndDateBefore(eq(BetState.ACTIVE.name()), any(Instant.class)))
+        when(betRepository.findByStateAndEndDateBefore(eq(BetState.ACTIVE), any(Instant.class)))
                 .thenReturn(List.of(expired));
 
         int closed = service.closeExpiredBets();

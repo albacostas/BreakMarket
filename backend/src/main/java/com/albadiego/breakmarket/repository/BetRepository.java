@@ -1,6 +1,7 @@
 package com.albadiego.breakmarket.repository;
 
 import com.albadiego.breakmarket.model.Bet;
+import com.albadiego.breakmarket.utils.enums.BetState;
 import jakarta.persistence.LockModeType;
 import org.jspecify.annotations.NonNull;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -36,7 +37,7 @@ public interface BetRepository extends JpaRepository<Bet, UUID>, JpaSpecificatio
 
     // Devuelve las apuestas en un estado concreto cuya fecha de cierre ya ha pasado
     @NonNull
-    List<Bet> findByStateAndEndDateBefore(@NonNull String state, @NonNull Instant endDate);
+    List<Bet> findByStateAndEndDateBefore(@NonNull BetState state, @NonNull Instant endDate);
 
     boolean existsByUuidAndCreator_Uuid(UUID uuid, UUID creatorUuid);
 }
