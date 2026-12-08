@@ -68,7 +68,7 @@ cd frontend && npm install && npm run dev
 ## Pruebas y validación
 
 ```bash
-# Backend: 42 tests (servicios, seguridad y MockMvc)
+# Backend: 39 tests (servicios, seguridad y MockMvc)
 cd backend && ./gradlew test
 
 # Frontend: build de producción
@@ -88,9 +88,8 @@ El CI de GitHub Actions ejecuta ambas cosas en cada push y pull request a `main`
    Pueden cancelarse mientras estén `PENDING`.
 4. **Cierre:** un scheduler cierra los mercados cuya fecha ya pasó y cancela los
    pedidos que seguían pendientes.
-5. **Liquidación:** un ADMIN declara la opción ganadora con
-   `POST /api/bets/{uuid}/resolve?winningOptionUuid=...`. Se paga a los acertantes
-   (`REDEEMED`), se marcan los perdedores (`LOST`) y el mercado queda `CLOSED`.
+5. **Liquidación:** un ADMIN valida una prueba (`PATCH /api/evidence/{uuid}` con estado `VALIDATED`).
+   Se paga a los acertantes (`REDEEMED`), se marcan los perdedores (`LOST`) y el mercado queda `CLOSED`.
 
 ## Endpoints principales
 
@@ -104,7 +103,6 @@ El CI de GitHub Actions ejecuta ambas cosas en cada push y pull request a `main`
 | GET | `/api/bets/{uuid}/orders` | Pedidos de un mercado |
 | POST | `/api/bets/{uuid}/orders` | Programar pedido (identidad del JWT) |
 | DELETE | `/api/bets/{uuid}/orders/{orderUuid}` | Cancelar pedido propio (o ADMIN) |
-| POST | `/api/bets/{uuid}/resolve` | Liquidar mercado (ADMIN) |
 | GET | `/api/users/{uuid}/tickets` | Tickets de un usuario |
 | GET | `/api/users/{uuid}/orders` | Pedidos de un usuario |
 | PATCH | `/api/evidence/{uuid}` | Revisar prueba (ADMIN) |
