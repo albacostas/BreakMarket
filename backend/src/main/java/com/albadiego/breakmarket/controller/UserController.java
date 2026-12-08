@@ -30,7 +30,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
@@ -57,10 +56,7 @@ public class UserController {
     @ApiResponses(value = {
             @ApiResponse(
                     responseCode = "200",
-                    description = "Lista de usuarios obtenida con éxito",
-                    content = @Content(mediaType = "application/hal+json", array = @ArraySchema(
-                            schema = @Schema(implementation = UserDto.class)
-                    ))
+                    description = "Lista de usuarios obtenida con éxito"
             )
     })
     @GetMapping(produces = MediaTypes.HAL_JSON_VALUE)
@@ -138,8 +134,7 @@ public class UserController {
     @ApiResponses(value = {
             @ApiResponse(
                     responseCode = "200",
-                    description = "Usuario encontrado con éxito",
-                    content = @Content(mediaType = "application/hal+json", schema = @Schema(implementation = UserDto.class))
+                    description = "Usuario encontrado con éxito"
             )
     })
     @GetMapping(path = "/{uuid}", produces = MediaTypes.HAL_JSON_VALUE)
@@ -171,10 +166,7 @@ public class UserController {
     @ApiResponses(value = {
             @ApiResponse(
                     responseCode = "200",
-                    description = "Tickets obtenidos con éxito",
-                    content = @Content(mediaType = "application/hal+json", array = @ArraySchema(
-                            schema = @Schema(implementation = BetTicketDto.class)
-                    ))
+                    description = "Tickets obtenidos con éxito"
             ),
             @ApiResponse(responseCode = "403", description = "El usuario autenticado no puede consultar los tickets de otro usuario")
     })
@@ -212,10 +204,7 @@ public class UserController {
     @ApiResponses(value = {
             @ApiResponse(
                     responseCode = "200",
-                    description = "Pedidos obtenidos con éxito",
-                    content = @Content(mediaType = "application/hal+json", array = @ArraySchema(
-                            schema = @Schema(implementation = BetOrderDto.class)
-                    ))
+                    description = "Pedidos obtenidos con éxito"
             ),
             @ApiResponse(responseCode = "403", description = "El usuario autenticado no puede consultar los pedidos de otro usuario")
     })

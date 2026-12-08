@@ -22,7 +22,7 @@ import java.time.Duration;
 public class S3Service {
     private final S3Client s3Client;
     private final S3Presigner presigner;
-    @Value("${aws.bucket}")
+    @Value("${storage.s3.bucket}")
     private String bucket;
 
     public String generateUploadUrl(String key, String contentType) {

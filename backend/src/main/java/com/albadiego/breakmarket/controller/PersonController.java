@@ -48,10 +48,7 @@ public class PersonController {
     @ApiResponses(value = {
             @ApiResponse(
                     responseCode = "200",
-                    description = "Lista de personas obtenida con éxito",
-                    content = @Content(mediaType = "application/hal+json", array = @ArraySchema(
-                            schema = @Schema(implementation = PersonDto.class)
-                    ))
+                    description = "Lista de personas obtenida con éxito"
             )
     })
     @GetMapping(produces = MediaTypes.HAL_JSON_VALUE)
@@ -103,8 +100,7 @@ public class PersonController {
     @ApiResponses(value = {
             @ApiResponse(
                     responseCode = "200",
-                    description = "Persona encontrada con éxito",
-                    content = @Content(mediaType = "application/hal+json", schema = @Schema(implementation = PersonDto.class))
+                    description = "Persona encontrada con éxito"
             )
     })
     @GetMapping(path = "/{uuid}", produces = MediaTypes.HAL_JSON_VALUE)
@@ -133,8 +129,7 @@ public class PersonController {
     @ApiResponses(value = {
             @ApiResponse(
                     responseCode = "201",
-                    description = "Persona creada con éxito",
-                    content = @Content(mediaType = "application/hal+json", schema = @Schema(implementation = PersonDto.class))
+                    description = "Persona creada con éxito"
             )
     })
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaTypes.HAL_JSON_VALUE)

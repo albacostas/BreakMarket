@@ -51,10 +51,7 @@ public class CoupleController {
     @ApiResponses(value = {
             @ApiResponse(
                     responseCode = "200",
-                    description = "Lista de parejas obtenida con éxito",
-                    content = @Content(mediaType = "application/hal+json", array = @ArraySchema(
-                            schema = @Schema(implementation = CoupleDto.class)
-                    ))
+                    description = "Lista de parejas obtenida con éxito"
             )
     })
     @GetMapping(produces = MediaTypes.HAL_JSON_VALUE)
@@ -113,8 +110,7 @@ public class CoupleController {
     @ApiResponses(value = {
             @ApiResponse(
                     responseCode = "200",
-                    description = "Pareja encontrada con éxito",
-                    content = @Content(mediaType = "application/hal+json", schema = @Schema(implementation = CoupleDto.class))
+                    description = "Pareja encontrada con éxito"
             )
     })
     @GetMapping(path = "/{uuid}", produces = MediaTypes.HAL_JSON_VALUE)
@@ -144,8 +140,7 @@ public class CoupleController {
     @ApiResponses(value = {
             @ApiResponse(
                     responseCode = "201",
-                    description = "Pareja creada con éxito",
-                    content = @Content(mediaType = "application/hal+json", schema = @Schema(implementation = CoupleDto.class))
+                    description = "Pareja creada con éxito"
             )
     })
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaTypes.HAL_JSON_VALUE)
@@ -176,8 +171,7 @@ public class CoupleController {
     @ApiResponses(value = {
             @ApiResponse(
                     responseCode = "200",
-                    description = "Pareja modificada con éxito",
-                    content = @Content(mediaType = "application/hal+json", schema = @Schema(implementation = CoupleDto.class))
+                    description = "Pareja modificada con éxito"
             )
     })
     @PatchMapping(path = "/{uuid}", consumes = "application/json-patch+json", produces = MediaTypes.HAL_JSON_VALUE)

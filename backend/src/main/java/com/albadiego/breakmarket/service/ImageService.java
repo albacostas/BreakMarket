@@ -36,7 +36,7 @@ public class ImageService {
     private final EvidenceImageRepository repository;
     private final EvidenceRepository evidenceRepository;
 
-    @Value("${aws.bucket}")
+    @Value("${storage.s3.bucket}")
     private String bucket;
 
     @PreAuthorize("hasRole('ADMIN') or @userAuthorization.authorizeEvidenceAuthor(authentication.principal, #evidenceID)")

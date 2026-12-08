@@ -26,6 +26,8 @@ services:
       AUTH0_ISSUER_URI: ${AUTH0_ISSUER_URI}
       AUTH0_API_AUDIENCE: ${AUTH0_API_AUDIENCE}
       APP_CORS_ALLOWED_ORIGINS: ${APP_CORS_ALLOWED_ORIGINS}
+      B2_ACCESS_KEY: ${B2_ACCESS_KEY}
+      B2_SECRET_KEY: ${B2_SECRET_KEY}
     depends_on:
       sql:
         condition: service_healthy

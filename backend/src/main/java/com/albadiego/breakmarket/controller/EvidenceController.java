@@ -60,10 +60,7 @@ public class EvidenceController {
     @ApiResponses(value = {
             @ApiResponse(
                     responseCode = "200",
-                    description = "Lista de pruebas obtenida con éxito",
-                    content = @Content(mediaType = "application/hal+json", array = @ArraySchema(
-                            schema = @Schema(implementation = EvidenceDto.class)
-                    ))
+                    description = "Lista de pruebas obtenida con éxito"
             )
     })
     @GetMapping(produces = MediaTypes.HAL_JSON_VALUE)
@@ -152,8 +149,7 @@ public class EvidenceController {
     @ApiResponses(value = {
             @ApiResponse(
                     responseCode = "200",
-                    description = "Prueba encontrada con éxito",
-                    content = @Content(mediaType = "application/hal+json", schema = @Schema(implementation = EvidenceDto.class))
+                    description = "Prueba encontrada con éxito"
             )
     })
     @GetMapping(path = "/{uuid}", produces = MediaTypes.HAL_JSON_VALUE)
@@ -189,8 +185,7 @@ public class EvidenceController {
     @ApiResponses(value = {
             @ApiResponse(
                     responseCode = "200",
-                    description = "Prueba actualizada con éxito",
-                    content = @Content(mediaType = "application/hal+json", schema = @Schema(implementation = EvidenceDto.class))
+                    description = "Prueba actualizada con éxito"
             )
     })
     @PatchMapping(path = "/{uuid}", consumes = "application/json-patch+json", produces = MediaTypes.HAL_JSON_VALUE)
@@ -254,8 +249,7 @@ public class EvidenceController {
     @ApiResponses(value = {
             @ApiResponse(
                     responseCode = "200",
-                    description = "URL de subida generada con éxito",
-                    content = @Content(mediaType = "application/hal+json", schema = @Schema(implementation = ImageUploadResponseDto.class))
+                    description = "URL de subida generada con éxito"
             )
     })
     @PostMapping(path = "/{uuid}/upload-urls", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaTypes.HAL_JSON_VALUE)
@@ -286,8 +280,7 @@ public class EvidenceController {
     @ApiResponses(value = {
             @ApiResponse(
                     responseCode = "201",
-                    description = "Imagen registrada con éxito",
-                    content = @Content(mediaType = "application/hal+json", schema = @Schema(implementation = ImageDto.class))
+                    description = "Imagen registrada con éxito"
             )
     })
     @PostMapping(path = "/{uuid}/images", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaTypes.HAL_JSON_VALUE)
@@ -325,10 +318,7 @@ public class EvidenceController {
     @ApiResponses(value = {
             @ApiResponse(
                     responseCode = "200",
-                    description = "Imágenes obtenidas con éxito",
-                    content = @Content(mediaType = "application/hal+json", array = @ArraySchema(
-                            schema = @Schema(implementation = ImageDto.class)
-                    ))
+                    description = "Imágenes obtenidas con éxito"
             ),
     })
     @GetMapping(path = "/{uuid}/images", produces = MediaTypes.HAL_JSON_VALUE)
@@ -361,8 +351,7 @@ public class EvidenceController {
     @ApiResponses(value = {
             @ApiResponse(
                     responseCode = "200",
-                    description = "Imagen obtenida con éxito",
-                    content = @Content(mediaType = "application/hal+json", schema = @Schema(implementation = ImageDto.class))
+                    description = "Imagen obtenida con éxito"
             ),
     })
     @GetMapping(path = "/{uuid}/images/{imageUUID}", produces = MediaTypes.HAL_JSON_VALUE)
