@@ -4,6 +4,7 @@ import { betService, orderService } from '../services/api.js'
 import { useAuth } from '../context/AuthContext.jsx'
 
 const orderStatusLabel = { PENDING: 'Pendiente', COMPLETED: 'Ejecutado', FAILED: 'Fallido' }
+const ticketStateLabel = { PENDING: 'Activa', REDEEMED: 'Ganada', LOST: 'Perdida' }
 
 export default function Portfolio() {
   const [tab, setTab] = useState('active')
@@ -78,16 +79,34 @@ export default function Portfolio() {
               )}
             </article>
           )) : <div className="empty-state">No tienes pedidos programados.</div>
-        ) : bets.length ? bets.map((bet) => (
-          <article className="bet-row" key={bet.id}>
-            <div className="bet-status-icon" aria-hidden="true"><Coins size={18} /></div>
-            <div className="bet-row-main"><h3>{bet.market}</h3><p>{bet.option} · x{bet.odds.toFixed(2)}</p></div>
-            <div className="bet-amount"><span>Apostado</span><strong>{bet.amount} 💔</strong></div>
-            {bet.status === 'RESOLVED'
-              ? <b className="result">{bet.potential === 0 ? 'PERDIDA · 0 💔' : `RESUELTA · ${bet.potential} 💔`}</b>
-              : <div className="potential"><span>Retorno</span><strong>{bet.potential} 💔</strong></div>}
-          </article>
-        )) : <div className="empty-state">No tienes apuestas en esta sección.</div>}
+        ) : bets.length ? bets.map((bet) => {
+          const won = bet.state === 'REDEEMED'
+          const lost = bet.state === 'LOST'
+          const payoutLabel = lost ? 'PERDIDA · 0 💔' : `GANADA · +${bet.potential} 💔`
+          return (
+            <article className="bet-row" key={bet.id}>
+              <div className="bet-status-icon" aria-hidden="true"><Coins size={18} /></div>
+              <div className="bet-row-main">
+                <h3>{bet.market}</h3>
+                <p>Tu posición: {bet.option} · {bet.amount} {bet.amount === 1 ? 'ficha' : 'fichas'} · cuota x{bet.odds.toFixed(2)}</p>
+                {bet.status === 'RESOLVED' && (
+                  <small className="bet-resolution">
+                    {won
+                      ? `Liquidada${bet.resolvedDate ? ` · ${bet.resolvedDate}` : ''} · payout ${bet.potential} 💔`
+                      : `Liquidada${bet.resolvedDate ? ` · ${bet.resolvedDate}` : ''} · sin premio`}
+                  </small>
+                )}
+                {bet.status !== 'RESOLVED' && bet.marketState === 'CLOSED' && (
+                  <small className="bet-resolution">Mercado cerrado, pendiente de liquidación por un administrador.</small>
+                )}
+              </div>
+              <div className="bet-amount"><span>Apostado</span><strong>{bet.amount} 💔</strong></div>
+              {bet.status === 'RESOLVED'
+                ? <b className={`result ${won ? 'result-win' : 'result-loss'}`}>{payoutLabel}</b>
+                : <div className="potential"><span>Retorno potencial</span><strong>{bet.potential} 💔</strong></div>}
+            </article>
+          )
+        }) : <div className="empty-state">No tienes apuestas en esta sección.</div>}
       </section>
     </div>
   )

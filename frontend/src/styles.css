@@ -285,6 +285,10 @@ img { display: block; max-width: 100%; }
 .order-cancel { display:inline-flex; align-items:center; gap:6px; min-height:38px; padding:0 12px; border:1px solid rgba(255,77,77,.28); border-radius:10px; background:rgba(255,77,77,.08); color:#FF9A9A; font-size:11px; font-weight:800; }
 .order-cancel:disabled { opacity:.55; cursor:wait; }
 .order-error { color:#FF9A9A; font-size:11px; }
+
+.result-win { border-color:rgba(134,239,172,.25) !important; background:rgba(134,239,172,.1) !important; color:#86efac !important; }
+.result-loss { border-color:rgba(255,77,77,.22) !important; background:rgba(255,77,77,.08) !important; color:#FF7A7A !important; }
+.bet-resolution { display:block; margin-top:6px; color:#c9c0b8; font-size:11px; line-height:1.45; }
 @media (max-width:640px) {
   .order-form { grid-template-columns:1fr; }
   .order-form .next-button { justify-self:stretch; }

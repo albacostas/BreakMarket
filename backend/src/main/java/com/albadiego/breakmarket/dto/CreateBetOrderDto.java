@@ -1,9 +1,9 @@
 package com.albadiego.breakmarket.dto;
 
 import com.albadiego.breakmarket.utils.enums.BetOrderType;
-import com.albadiego.breakmarket.utils.enums.BetType;
 import com.albadiego.breakmarket.utils.enums.ValueOfEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 
@@ -11,8 +11,7 @@ import java.math.BigDecimal;
 import java.util.UUID;
 
 public record CreateBetOrderDto(
-        @NotNull(message = "El UUID del usuario que realiza el pedido no puede ser nulo")
-        @Schema(description = "Identificador único del usuario que realiza el pedido", example = "123e4567-e89b-12d3-a456-426614174000")
+        @Schema(description = "Identificador único del usuario que realiza el pedido. Se ignora: la identidad se toma del JWT", example = "123e4567-e89b-12d3-a456-426614174000")
         UUID userUUID,
         @NotNull(message = "El UUID de la opción por la que se quiere apostar no puede ser nulo")
         @Schema(description = "Identificador único de la opción dentro de la apuesta", example = "123e4567-e89b-12d3-a456-426614174000")
@@ -28,7 +27,7 @@ public record CreateBetOrderDto(
         String order,
 
         @NotNull(message = "El precio límite para el que se establece la opción no puede ser nulo")
-        @Min(value = 0, message = "El precio debe ser mayor que 0")
+        @DecimalMin(value = "0.01", message = "El precio debe ser mayor que 0")
         @Schema(description = "Precio límite a partir del cual comprar o vender los tickets", example = "1.22")
         BigDecimal targetRate
 ) {}

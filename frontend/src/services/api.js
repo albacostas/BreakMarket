@@ -255,8 +255,11 @@ export const ticketService = {
       amount: item.quantity,
       option: item.optionUuid,
       rate: Number(item.rate),
+      state: item.state,
       createdDate: item.createdDate,
+      resolvedDate: item.resolvedDate,
       time: formatClosingDate(item.createdDate),
+      resolvedTime: item.resolvedDate ? formatClosingDate(item.resolvedDate) : '',
     }))
   },
 }
@@ -270,7 +273,6 @@ export const orderService = {
   },
   create: async (betId, payload) => {
     const { data } = await api.post(`/bets/${betId}/orders`, {
-      userUUID: payload.userId,
       optionUUID: payload.optionId,
       quantity: payload.quantity,
       order: payload.order,
@@ -324,14 +326,13 @@ const normalizeOrder = (order) => ({
 export const betService = {
   place: async (payload) => {
     const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
-    if (!uuidPattern.test(payload.market_id || '') || !uuidPattern.test(payload.option_id || '') || !uuidPattern.test(payload.user_id || '')) {
-      throw new Error('Tu sesión contiene un usuario antiguo. Cierra sesión y entra de nuevo con admin@breakmarket.com.')
+    if (!uuidPattern.test(payload.market_id || '') || !uuidPattern.test(payload.option_id || '')) {
+      throw new Error('Selección de mercado inválida. Recarga la página e inténtalo de nuevo.')
     }
     if (!Number.isInteger(payload.amount) || payload.amount < 1) {
       throw new Error('La cantidad debe ser un número entero mayor que cero.')
     }
     const { data } = await api.post(`/bets/${payload.market_id}/tickets`, {
-      userUUID: payload.user_id,
       optionUUID: payload.option_id,
       quantity: payload.amount,
     })
@@ -347,15 +348,20 @@ export const betService = {
       ])
       return data.map(ticket => {
         const option = options.find(item => item.uuid === ticket.optionUuid)
+        const resolved = ticket.state !== 'PENDING'
+        const won = ticket.state === 'REDEEMED'
+        const payout = won ? Number((ticket.quantity * ticket.rate).toFixed(2)) : 0
         return {
           id: ticket.uuid,
           market: bet.description,
           option: option?.description || ticket.optionUuid,
           amount: ticket.quantity,
           odds: ticket.rate,
-          // Un ticket LOST está resuelto pero no devuelve fichas.
-          potential: ticket.state === 'LOST' ? 0 : Number((ticket.quantity * ticket.rate).toFixed(2)),
-          status: ticket.state === 'PENDING' ? 'ACTIVE' : 'RESOLVED',
+          potential: payout,
+          status: resolved ? 'RESOLVED' : 'ACTIVE',
+          state: ticket.state,
+          marketState: bet.state,
+          resolvedDate: ticket.resolvedDate ? formatClosingDate(ticket.resolvedDate) : '',
         }
       })
     }))).flat()

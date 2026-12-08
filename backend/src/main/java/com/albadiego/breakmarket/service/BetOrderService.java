@@ -20,6 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -181,9 +182,13 @@ public class BetOrderService {
         // Obtener el número total de options
         Integer totalOptions = managedBet.getBetOptions().stream().map(BetOption::getTotalPool).reduce(0, Integer::sum);
 
-        // Actualizar los rates de todas las opciones
-        for (BetOption op: managedBet.getBetOptions()) {
-            op.setCurrentRate(BigDecimal.valueOf(op.getTotalPool().doubleValue()/totalOptions.doubleValue()));
+        // Actualizar los rates de todas las opciones (cuota decimal = pool total / pool opción)
+        for (BetOption op : managedBet.getBetOptions()) {
+            BigDecimal rate = op.getTotalPool() <= 0
+                    ? BigDecimal.valueOf(totalOptions)
+                    : BigDecimal.valueOf(totalOptions)
+                            .divide(BigDecimal.valueOf(op.getTotalPool()), 4, RoundingMode.HALF_UP);
+            op.setCurrentRate(rate.max(BigDecimal.ONE));
         }
 
         // Guardar la apuesta modificada

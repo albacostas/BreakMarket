@@ -46,3 +46,4 @@ node_modules
 frontend/dist/
 
 PLAN-CAMBIOS-API.md
+.DS_Store

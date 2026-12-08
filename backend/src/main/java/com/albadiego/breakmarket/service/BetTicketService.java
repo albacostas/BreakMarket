@@ -195,7 +195,7 @@ public class BetTicketService {
 
         if (targetState == TicketState.REDEEMED) {
             BigDecimal payout = BigDecimal.valueOf(ticket.getQuantity())
-                    .multiply(BigDecimal.valueOf(ticket.getRate().doubleValue()))
+                    .multiply(BigDecimal.valueOf(ticket.getRate()))
                     .setScale(2, RoundingMode.HALF_UP);
             User user = ticket.getUser();
             user.setCoins(user.getCoins().add(payout));
