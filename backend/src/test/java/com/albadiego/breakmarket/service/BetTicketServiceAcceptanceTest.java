@@ -28,6 +28,9 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.jpa.domain.Specification;
 
 import java.math.BigDecimal;
@@ -51,7 +54,6 @@ class BetTicketServiceAcceptanceTest {
 
     private static final UUID BET_UUID = UUID.randomUUID();
     private static final UUID JWT_USER_UUID = UUID.randomUUID();
-    private static final UUID BODY_USER_UUID = UUID.randomUUID();
     private static final UUID YES_UUID = UUID.randomUUID();
     private static final UUID NO_UUID = UUID.randomUUID();
     private static final UUID TICKET_UUID = UUID.randomUUID();
@@ -110,14 +112,15 @@ class BetTicketServiceAcceptanceTest {
 
     @Test
     void findByBetFiltersTicketsByBetUuid() {
-        when(ticketRepository.findAll(any(Specification.class))).thenReturn(List.of());
+        when(ticketRepository.findAll(any(Specification.class), any(PageRequest.class)))
+                .thenReturn(new PageImpl<>(List.of()));
 
-        List<BetTicketDto> result = service.findByBet(BET_UUID, null, null, null);
+        Page<BetTicketDto> result = service.findByBet(BET_UUID, null, null, null, PageRequest.of(0, 10));
 
-        assertThat(result).isEmpty();
+        assertThat(result.getContent()).isEmpty();
         @SuppressWarnings({"rawtypes", "unchecked"})
         ArgumentCaptor<Specification<BetTicket>> captor = ArgumentCaptor.forClass(Specification.class);
-        verify(ticketRepository).findAll(captor.capture());
+        verify(ticketRepository).findAll(captor.capture(), any(PageRequest.class));
 
         @SuppressWarnings("unchecked")
         Root<BetTicket> root = mock(Root.class);
@@ -136,16 +139,16 @@ class BetTicketServiceAcceptanceTest {
     void createChargesQuantityAndRecalculatesPoolsAndRates() {
         BetTicketDto ticket = service.create(
                 BET_UUID,
-                new CreateBetTicketDto(BODY_USER_UUID, YES_UUID, 3),
+                new CreateBetTicketDto(YES_UUID, 3),
                 JWT_USER_UUID);
 
         assertThat(ticket.quantity()).isEqualTo(3);
         assertThat(ticket.rate()).isEqualTo(2.0f);
         assertThat(user.getCoins()).isEqualByComparingTo(new BigDecimal("97"));
-        assertThat(yes.getTotalPool()).isEqualTo(4);
-        assertThat(no.getTotalPool()).isEqualTo(1);
-        assertThat(yes.getCurrentRate()).isEqualByComparingTo(new BigDecimal("1.2500"));
-        assertThat(no.getCurrentRate()).isEqualByComparingTo(new BigDecimal("5.0000"));
+        assertThat(yes.getTotalPool()).isEqualByComparingTo(new BigDecimal("4"));
+        assertThat(no.getTotalPool()).isEqualByComparingTo(new BigDecimal("1"));
+        assertThat(yes.getCurrentRate()).isEqualByComparingTo(new BigDecimal("0.8000"));
+        assertThat(no.getCurrentRate()).isEqualByComparingTo(new BigDecimal("0.2000"));
         verify(userRepository).save(user);
         verify(betRepository).save(bet);
     }
@@ -154,11 +157,10 @@ class BetTicketServiceAcceptanceTest {
     void createUsesJwtUserEvenWhenBodySpecifiesAnotherUser() {
         BetTicketDto ticket = service.create(
                 BET_UUID,
-                new CreateBetTicketDto(BODY_USER_UUID, NO_UUID, 1),
+                new CreateBetTicketDto(NO_UUID, 1),
                 JWT_USER_UUID);
 
         assertThat(ticket.userUuid()).isEqualTo(JWT_USER_UUID);
-        assertThat(ticket.userUuid()).isNotEqualTo(BODY_USER_UUID);
     }
 
     @Test
@@ -167,7 +169,7 @@ class BetTicketServiceAcceptanceTest {
 
         assertThatThrownBy(() -> service.create(
                 BET_UUID,
-                new CreateBetTicketDto(BODY_USER_UUID, YES_UUID, 1),
+                new CreateBetTicketDto(YES_UUID, 1),
                 JWT_USER_UUID))
                 .isInstanceOf(BetClosedException.class);
 
@@ -184,7 +186,7 @@ class BetTicketServiceAcceptanceTest {
         option.setBet(bet);
         option.setDescription(uuid.toString());
         option.setCurrentRate(rate);
-        option.setTotalPool(pool);
+        option.setTotalPool(BigDecimal.valueOf(pool));
         return option;
     }
 }

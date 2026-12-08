@@ -21,6 +21,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.*;
@@ -193,15 +194,35 @@ public class EvidenceService {
                     // Buscar todos los tickets de este tipo
                     List<BetTicket> winnerOptions = betTicketRepository.findByOption_Uuid(option.getUuid());
 
-                    // Pagar a todos los compradores de los tickets
-                    for(BetTicket winner : winnerOptions){
-                        winner.setState(TicketState.REDEEMED);
-                        winner.setResolvedDate(resolvedDate);
+            // Calcular bote total y bote de la opción ganadora
+            BigDecimal totalPool = BigDecimal.ZERO;
+            for (BetOption opt : options) {
+                totalPool = totalPool.add(opt.getTotalPool());
+            }
+            BigDecimal poolWinner = betOptionRepository.findByBetUuid(evidence.getBet().getUuid())
+                    .stream()
+                    .filter(o -> o.getUuid().equals(evidence.getOption().getUuid()))
+                    .map(BetOption::getTotalPool)
+                    .findFirst()
+                    .orElse(BigDecimal.ZERO);
 
-                        User user = winner.getUser();
-                        float winningAmount = winner.getQuantity();
-                        user.setCoins(user.getCoins().add(BigDecimal.valueOf(winningAmount)));
-                    }
+            // Pagar a todos los compradores de los tickets ganadores
+            for(BetTicket winner : winnerOptions){
+                winner.setState(TicketState.REDEEMED);
+                winner.setResolvedDate(resolvedDate);
+
+                User user = winner.getUser();
+                BigDecimal payout;
+                if (poolWinner.compareTo(BigDecimal.ZERO) > 0 && totalPool.compareTo(BigDecimal.ZERO) > 0) {
+                    payout = BigDecimal.valueOf(winner.getQuantity())
+                            .multiply(totalPool)
+                            .divide(poolWinner, 2, RoundingMode.HALF_UP);
+                } else {
+                    payout = BigDecimal.valueOf(winner.getQuantity());
+                }
+                user.setCoins(user.getCoins().add(payout));
+                userRepository.save(user);
+            }
                 }
                 else {
                     // Marcar todos los tickets como perdedores

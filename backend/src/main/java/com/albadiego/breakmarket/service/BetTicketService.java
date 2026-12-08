@@ -113,9 +113,9 @@ public class BetTicketService {
             throw new BetClosedException(bet.getUuid());
         }
 
-        // El coste del ticket son las monedas apostadas
+        // El coste del ticket son las fichas apostadas (quantity)
         Integer quantity = createBetTicketDto.quantity();
-        BigDecimal totalAmount = BigDecimal.valueOf(quantity).multiply(selectedOption.getCurrentRate());
+        BigDecimal totalAmount = BigDecimal.valueOf(quantity);
         if (user.getCoins().compareTo(totalAmount) < 0) {
             throw new NotEnoughCoinsException(user.getCoins(), totalAmount);
         }

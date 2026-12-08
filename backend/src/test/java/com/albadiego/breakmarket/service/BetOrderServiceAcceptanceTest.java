@@ -18,6 +18,7 @@ import com.albadiego.breakmarket.repository.BetRepository;
 import com.albadiego.breakmarket.repository.BetTicketRepository;
 import com.albadiego.breakmarket.repository.UserRepository;
 import com.albadiego.breakmarket.utils.enums.BetOrderStatus;
+import com.albadiego.breakmarket.utils.enums.BetOrderType;
 import com.albadiego.breakmarket.utils.enums.BetState;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,6 +27,10 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -79,13 +84,13 @@ class BetOrderServiceAcceptanceTest {
         yes.setUuid(YES_UUID);
         yes.setDescription("Sí");
         yes.setCurrentRate(new BigDecimal("0.60"));
-        yes.setTotalPool(60);
+        yes.setTotalPool(BigDecimal.valueOf(60));
 
         no = new BetOption();
         no.setUuid(NO_UUID);
         no.setDescription("No");
         no.setCurrentRate(new BigDecimal("0.40"));
-        no.setTotalPool(40);
+        no.setTotalPool(BigDecimal.valueOf(40));
 
         bet = new Bet();
         bet.setUuid(BET_UUID);
@@ -99,6 +104,7 @@ class BetOrderServiceAcceptanceTest {
 
         when(betRepository.findById(BET_UUID)).thenReturn(Optional.of(bet));
         when(betRepository.findByIdForUpdate(BET_UUID)).thenReturn(Optional.of(bet));
+        when(betRepository.existsById(BET_UUID)).thenReturn(true);
         when(userRepository.findById(USER_UUID)).thenReturn(Optional.of(user));
         when(userRepository.findByIdForUpdate(USER_UUID)).thenReturn(Optional.of(user));
         when(betOptionRepository.findByIdForUpdate(YES_UUID)).thenReturn(Optional.of(yes));
@@ -123,9 +129,9 @@ class BetOrderServiceAcceptanceTest {
     @Test
     void createExecutesOrderWhenBuyHigherConditionIsMet() {
         CreateBetOrderDto dto = new CreateBetOrderDto(
-                USER_UUID, YES_UUID, 2, "BUY_HIGHER", new BigDecimal("0.50"));
+                USER_UUID, YES_UUID, 2, BetOrderType.BUY_HIGHER, new BigDecimal("0.50"));
 
-        BetOrderDto result = service.create(BET_UUID, dto, USER_UUID);
+        BetOrderDto result = service.create(BET_UUID, USER_UUID, dto);
 
         assertThat(result.status()).isEqualTo(BetOrderStatus.COMPLETED);
         assertThat(result.ticket()).isEqualTo(TICKET_UUID);
@@ -138,9 +144,9 @@ class BetOrderServiceAcceptanceTest {
     @Test
     void createKeepsOrderPendingWhenConditionIsNotMet() {
         CreateBetOrderDto dto = new CreateBetOrderDto(
-                USER_UUID, YES_UUID, 2, "BUY_HIGHER", new BigDecimal("0.90"));
+                USER_UUID, YES_UUID, 2, BetOrderType.BUY_HIGHER, new BigDecimal("0.90"));
 
-        BetOrderDto result = service.create(BET_UUID, dto, USER_UUID);
+        BetOrderDto result = service.create(BET_UUID, USER_UUID, dto);
 
         assertThat(result.status()).isEqualTo(BetOrderStatus.PENDING);
         assertThat(result.ticket()).isNull();
@@ -151,9 +157,9 @@ class BetOrderServiceAcceptanceTest {
     @Test
     void createExecutesBuyLowerOrderWhenPriceIsBelowTarget() {
         CreateBetOrderDto dto = new CreateBetOrderDto(
-                USER_UUID, NO_UUID, 1, "BUY_LOWER", new BigDecimal("0.50"));
+                USER_UUID, NO_UUID, 1, BetOrderType.BUY_LOWER, new BigDecimal("0.50"));
 
-        BetOrderDto result = service.create(BET_UUID, dto, USER_UUID);
+        BetOrderDto result = service.create(BET_UUID, USER_UUID, dto);
 
         assertThat(result.status()).isEqualTo(BetOrderStatus.COMPLETED);
         assertThat(user.getCoins()).isEqualByComparingTo("99.60");
@@ -164,9 +170,9 @@ class BetOrderServiceAcceptanceTest {
         bet.setState(BetState.CLOSED);
 
         CreateBetOrderDto dto = new CreateBetOrderDto(
-                USER_UUID, YES_UUID, 1, "BUY_HIGHER", new BigDecimal("0.50"));
+                USER_UUID, YES_UUID, 1, BetOrderType.BUY_HIGHER, new BigDecimal("0.50"));
 
-        assertThatThrownBy(() -> service.create(BET_UUID, dto, USER_UUID))
+        assertThatThrownBy(() -> service.create(BET_UUID, USER_UUID, dto))
                 .isInstanceOf(BetClosedException.class);
 
         verify(ticketRepository, never()).save(any());
@@ -176,9 +182,9 @@ class BetOrderServiceAcceptanceTest {
     @Test
     void createRejectsOptionThatDoesNotBelongToTheBet() {
         CreateBetOrderDto dto = new CreateBetOrderDto(
-                USER_UUID, UUID.randomUUID(), 1, "BUY_HIGHER", new BigDecimal("0.50"));
+                USER_UUID, UUID.randomUUID(), 1, BetOrderType.BUY_HIGHER, new BigDecimal("0.50"));
 
-        assertThatThrownBy(() -> service.create(BET_UUID, dto, USER_UUID))
+        assertThatThrownBy(() -> service.create(BET_UUID, USER_UUID, dto))
                 .isInstanceOf(BetOptionNotFoundException.class);
     }
 
@@ -187,9 +193,9 @@ class BetOrderServiceAcceptanceTest {
         user.setCoins(new BigDecimal("1.00"));
 
         CreateBetOrderDto dto = new CreateBetOrderDto(
-                USER_UUID, YES_UUID, 2, "BUY_HIGHER", new BigDecimal("0.50"));
+                USER_UUID, YES_UUID, 2, BetOrderType.BUY_HIGHER, new BigDecimal("0.50"));
 
-        assertThatThrownBy(() -> service.create(BET_UUID, dto, USER_UUID))
+        assertThatThrownBy(() -> service.create(BET_UUID, USER_UUID, dto))
                 .isInstanceOf(NotEnoughCoinsException.class);
 
         verify(ticketRepository, never()).save(any());
@@ -242,10 +248,11 @@ class BetOrderServiceAcceptanceTest {
     @Test
     void findByBetQueriesWithABetFilterAndReturnsOrders() {
         BetOrder order = order(BetOrderStatus.PENDING, bet);
-        when(betOrderRepository.findAll(any(org.springframework.data.jpa.domain.Specification.class)))
-                .thenReturn(List.of(order));
+        when(betOrderRepository.findAll(any(Specification.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(order)));
 
-        List<BetOrderDto> result = service.findByBet(BET_UUID, null, null);
+        List<BetOrderDto> result = service.findByBet(
+                BET_UUID, null, null, null, null, null, PageRequest.of(0, 10)).getContent();
 
         assertThat(result).hasSize(1);
         assertThat(result.getFirst().orderUUID()).isEqualTo(ORDER_UUID);
