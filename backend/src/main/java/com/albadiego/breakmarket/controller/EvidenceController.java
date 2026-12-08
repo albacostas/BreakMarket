@@ -1,13 +1,9 @@
 package com.albadiego.breakmarket.controller;
 
-import com.albadiego.breakmarket.dto.BetDto;
-import com.albadiego.breakmarket.dto.BetOrderDto;
-import com.albadiego.breakmarket.dto.EvidenceDto;
-import com.albadiego.breakmarket.exceptions.BetOptionNotFoundException;
-import com.albadiego.breakmarket.exceptions.BetOrderNotFoundException;
-import com.albadiego.breakmarket.exceptions.EvidenceAlreadyReviewedException;
-import com.albadiego.breakmarket.exceptions.EvidenceNotFoundException;
+import com.albadiego.breakmarket.dto.*;
+import com.albadiego.breakmarket.exceptions.*;
 import com.albadiego.breakmarket.service.EvidenceService;
+import com.albadiego.breakmarket.service.ImageService;
 import com.albadiego.breakmarket.service.UserService;
 import com.fasterxml.jackson.annotation.JsonView;
 import io.swagger.v3.oas.annotations.Operation;
@@ -18,6 +14,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Page;
@@ -60,6 +57,7 @@ public class EvidenceController {
 
     private final EvidenceService evidenceService;
     private final UserService userService;
+    private final ImageService imageService;
 
     @Operation(
             summary = "Obtener una lista de todas las pruebas",
@@ -240,6 +238,125 @@ public class EvidenceController {
         evidenceService.delete(uuid);
         return ResponseEntity.noContent()
                 .headers(jsonHeaders()).build();
+    }
+
+    @Operation(
+            summary = "Solicitar una URL de subida para una imagen",
+            description = "Genera una URL de S3 válida durante 5 minutos."
+    )
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "URL de subida generada con éxito",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ImageUploadResponseDto.class))
+            )
+    })
+    @PostMapping(path = "/{uuid}/upload-urls", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ImageUploadResponseDto> createUpload(
+            @Parameter(description = "UUID de la prueba a la que se adjuntará la imagen", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
+            @PathVariable UUID uuid,
+            @Valid @RequestBody UploadImageRequestDto request
+    ) throws EvidenceNotFoundException{
+        // Crear la nueva prueba
+        ImageUploadResponseDto response = imageService.createUpload(uuid, request.filename(), request.contentType());
+
+        return ResponseEntity.ok()
+                .headers(jsonHeaders())
+                .body(response);
+    }
+
+    @Operation(
+            summary = "Confirmar la subida de una imagen",
+            description = "Verifica que el objeto exista en S3, mida como máximo 5 MB y lo asocia a la prueba."
+    )
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "201",
+                    description = "Imagen registrada con éxito",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ImageDto.class))
+            )
+    })
+    @PostMapping("/{uuid}/images")
+    public ResponseEntity<ImageDto> confirmUpload(
+            @Parameter(description = "UUID de la prueba", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
+            @PathVariable UUID uuid,
+            @Valid @RequestBody ConfirmRequestDto request
+    ) throws EvidenceNotFoundException, InvalidImageConfirmationException {
+        ImageDto imagen = imageService.confirmUpload(
+                uuid,
+                request.imageId(),
+                request.key(),
+                request.filename(),
+                request.contentType()
+
+        );
+
+        return ResponseEntity.created(location(imagen.id())).body(imagen);
+    }
+
+    @Operation(
+            summary = "Obtener las imágenes de una prueba",
+            description = "Obtener URLs temporales de descarga para las imágenes asociadas"
+    )
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Imágenes obtenidas con éxito",
+                    content = @Content(mediaType = "application/json", array = @ArraySchema(
+                            schema = @Schema(implementation = ImageDto.class)
+                    ))
+            ),
+    })
+    @GetMapping("/{uuid}/images")
+    public ResponseEntity<List<ImageDto>> getImages(
+            @Parameter(description = "UUID de la prueba", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
+            @PathVariable UUID uuid
+    ) throws EvidenceNotFoundException {
+        return ResponseEntity.ok(imageService.getImages(uuid));
+    }
+
+    @Operation(
+            summary = "Obtener una imagen de una prueba",
+            description = "Devuelve los metadatos de la imagen y una URL temporal de descarga."
+    )
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Imagen obtenida con éxito",
+                    content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = ImageDto.class))
+            ),
+    })
+    @GetMapping("/{uuid}/images/{imageUUID}")
+    public ResponseEntity<ImageDto> getImage(
+            @Parameter(description = "UUID de la prueba", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
+            @PathVariable UUID uuid,
+            @Parameter(description = "UUID de la imagen", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
+            @PathVariable UUID imageUUID
+    ) throws EvidenceNotFoundException, ImageNotFoundException {
+        return ResponseEntity.ok(imageService.getImage(uuid, imageUUID));
+    }
+
+    @Operation(
+            summary = "Eliminar una imagen",
+            description = "Eliminar una imagen asociada a una prueba mediante su UUID único"
+    )
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "204",
+                    description = "Imagen eliminada con éxito"
+            )
+    })
+    @DeleteMapping("/{uuid}/images/{imageUUID}")
+    public ResponseEntity<Void> deleteImage(
+            @Parameter(description = "UUID de la prueba", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
+            @PathVariable UUID uuid,
+            @Parameter(description = "UUID de la imagen", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
+            @PathVariable UUID imageUUID
+    ) throws EvidenceNotFoundException, ImageNotFoundException {
+        // Eliminar la imagen
+        imageService.deleteImage(uuid, imageUUID);
+
+        return ResponseEntity.noContent().build();
     }
 
     private static HttpHeaders jsonHeaders() {

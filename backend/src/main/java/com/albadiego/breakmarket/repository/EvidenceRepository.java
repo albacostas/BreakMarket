@@ -1,7 +1,6 @@
 package com.albadiego.breakmarket.repository;
 
 import com.albadiego.breakmarket.model.Evidence;
-import com.albadiego.breakmarket.model.User;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.stereotype.Repository;
@@ -16,7 +15,4 @@ public interface EvidenceRepository extends JpaRepository<Evidence, UUID>, JpaSp
 
     List<Evidence> findByState(String state);
 
-    Optional<User> findByAuthor_Uuid(UUID authorUuid);
-
-    Optional<User> findByUuid(UUID uuid);
 }

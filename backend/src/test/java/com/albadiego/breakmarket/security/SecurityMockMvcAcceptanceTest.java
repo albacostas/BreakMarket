@@ -16,6 +16,7 @@ import com.albadiego.breakmarket.repository.UserRepository;
 import com.albadiego.breakmarket.service.BetOrderService;
 import com.albadiego.breakmarket.service.BetTicketService;
 import com.albadiego.breakmarket.service.EvidenceService;
+import com.albadiego.breakmarket.service.ImageService;
 import com.albadiego.breakmarket.service.PatchUtils;
 import com.albadiego.breakmarket.service.UserService;
 import com.albadiego.breakmarket.utils.enums.EvidenceState;
@@ -364,6 +365,11 @@ class SecurityMockMvcAcceptanceTest {
         }
 
         @Bean
+        ImageService imageService() {
+            return mock(ImageService.class);
+        }
+
+        @Bean
         BetTicketService betTicketService(BetRepository betRepository,
                                           UserRepository userRepository,
                                           BetOptionRepository betOptionRepository,
@@ -385,8 +391,9 @@ class SecurityMockMvcAcceptanceTest {
 
         @Bean
         EvidenceController evidenceController(EvidenceService evidenceService,
-                                              UserService userService) {
-            return new EvidenceController(evidenceService, userService);
+                                              UserService userService,
+                                              ImageService imageService) {
+            return new EvidenceController(evidenceService, userService, imageService);
         }
 
         @Bean

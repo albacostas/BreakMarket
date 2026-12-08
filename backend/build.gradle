@@ -54,9 +54,11 @@ dependencies {
     // Dependencias para HATEOAS
     implementation "org.springframework.boot:spring-boot-starter-hateoas"
 
-    // Rate limiting en memoria. bucket4j-core 8.10.1 es Java puro (bytecode Java 8+),
-    // sin dependencias transitivas, por lo que es compatible con Java 25 y Spring Boot 4.
+    // Rate limiting en memoria.
     implementation "com.bucket4j:bucket4j-core:8.10.1"
+
+    // Dependencias para Buckets con S3
+    implementation 'software.amazon.awssdk:s3:2.54.9'
 }
 
 tasks.named('test') {

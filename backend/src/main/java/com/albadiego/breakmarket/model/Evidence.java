@@ -8,6 +8,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 @Entity
@@ -49,4 +50,11 @@ public class Evidence {
     @Column(nullable = false)
     @Enumerated(EnumType.STRING)
     private EvidenceState state;
+
+    @OneToMany(
+            mappedBy = "evidence",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true
+    )
+    private List<EvidenceImage> images;
 }

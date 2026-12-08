@@ -1,5 +1,6 @@
 package com.albadiego.breakmarket.security;
 
+import com.albadiego.breakmarket.model.Evidence;
 import com.albadiego.breakmarket.model.User;
 import com.albadiego.breakmarket.repository.EvidenceRepository;
 import com.albadiego.breakmarket.repository.UserRepository;
@@ -45,29 +46,21 @@ public class UserAuthorization {
             Jwt principal,
             UUID evidenceUUID
     ) {
-        // Obtener el identificador a partir del JWT
-        String sub = principal.getSubject();
-        if(sub == null) {
+        return authorizeEvidenceAuthor(principal, evidenceUUID);
+    }
+
+    public boolean authorizeEvidenceAuthor(
+            Jwt principal,
+            UUID evidenceUUID
+    ) {
+        if (principal == null || principal.getSubject() == null) {
             return false;
         }
 
-        // Obtener el UUID del usuario a partir del sub de su claim
-        Optional<User> user = userRepository.findBySub(sub);
-        if(user.isEmpty()) {
-            return false;
-        }
-        else {
-            // Obtener el UUID del creador de la prueba
-            Optional<User> evidenceAuthor = evidenceRepository.findByUuid(evidenceUUID);
-            if(evidenceAuthor.isEmpty()) {
-                return false;
-            }
-            else{
-                // Comprobar que el UUID del usuario coincide con el proporcionado
-                User currentUser = user.get();
-                User author = evidenceAuthor.get();
-                return author.getUuid().equals(currentUser.getUuid());
-            }
-        }
+        Optional<User> user = userRepository.findBySub(principal.getSubject());
+        Optional<Evidence> evidence = evidenceRepository.findById(evidenceUUID);
+        return user.isPresent()
+                && evidence.isPresent()
+                && evidence.get().getAuthor().getUuid().equals(user.get().getUuid());
     }
 }
