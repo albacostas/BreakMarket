@@ -59,7 +59,7 @@ export default function MarketDetail() {
         timestamp: ticket.timestamp,
         ...Object.fromEntries(market.options.map((option) => [
           option.id,
-          totalVolume > 0 ? pools[option.id] / totalVolume : 0,
+          pools[option.id] > 0 ? totalVolume / pools[option.id] : 0,
         ])),
       }
     })
@@ -300,7 +300,7 @@ export default function MarketDetail() {
             </div>
             <div>
               <label htmlFor="order-target">Cuota límite</label>
-              <input id="order-target" type="number" min="0.01" step="0.01" value={orderTarget} onChange={(event) => setOrderTarget(event.target.value)} placeholder="0.50" disabled={submittingOrder} required />
+              <input id="order-target" type="number" min="0.01" step="0.01" value={orderTarget} onChange={(event) => setOrderTarget(event.target.value)} placeholder="2.00" disabled={submittingOrder} required />
             </div>
             <button type="submit" className="next-button" disabled={submittingOrder || market.status !== 'ACTIVE'}>
               <Target size={16} /> {submittingOrder ? 'Programando...' : 'Programar pedido'}
