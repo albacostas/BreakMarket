@@ -90,8 +90,7 @@ class BetTicketServiceAcceptanceTest {
         bet.setBetTickets(new ArrayList<>());
 
         yes = option(YES_UUID, new BigDecimal("2.0000"), 1);
-        no = option(NO_UUID, new BigDecimal("2.0000"), 1);
-        bet.setBetOptions(List.of(yes, no));
+        no = option(NO_UUID, new BigDecimal("2.0000"), 1);        bet.setBetOptions(List.of(yes, no));
 
         when(betRepository.findById(BET_UUID)).thenReturn(Optional.of(bet));
         when(userRepository.findById(JWT_USER_UUID)).thenReturn(Optional.of(user));
@@ -143,12 +142,12 @@ class BetTicketServiceAcceptanceTest {
                 JWT_USER_UUID);
 
         assertThat(ticket.quantity()).isEqualTo(3);
-        assertThat(ticket.rate()).isEqualTo(2.0f);
+        assertThat(ticket.rate()).isEqualTo(1.25f);
         assertThat(user.getCoins()).isEqualByComparingTo(new BigDecimal("97"));
         assertThat(yes.getTotalPool()).isEqualByComparingTo(new BigDecimal("4"));
         assertThat(no.getTotalPool()).isEqualByComparingTo(new BigDecimal("1"));
-        assertThat(yes.getCurrentRate()).isEqualByComparingTo(new BigDecimal("0.8000"));
-        assertThat(no.getCurrentRate()).isEqualByComparingTo(new BigDecimal("0.2000"));
+        assertThat(yes.getCurrentRate()).isEqualByComparingTo(new BigDecimal("1.2500"));
+        assertThat(no.getCurrentRate()).isEqualByComparingTo(new BigDecimal("5.0000"));
         verify(userRepository).save(user);
         verify(betRepository).save(bet);
     }

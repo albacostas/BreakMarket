@@ -126,7 +126,8 @@ public class BetService {
                 BetOption betOption = new BetOption();
                 betOption.setBet(bet);
                 betOption.setDescription(date.format(DateTimeFormatter.ofPattern("yyyy-MM-dd")));
-                betOption.setCurrentRate(BigDecimal.valueOf(1.0/numberOfOptions));
+                // Cuota decimal inicial uniforme: pool total (= n) / pool de la opción (= 1)
+                betOption.setCurrentRate(BigDecimal.valueOf(numberOfOptions));
                 betOption.setTotalPool(BigDecimal.ONE);
                 betOption.setStatus(BetOptionStatus.PENDING);
 
@@ -150,7 +151,8 @@ public class BetService {
                 BetOption betOption = new BetOption();
                 betOption.setBet(bet);
                 betOption.setDescription(person);
-                betOption.setCurrentRate(BigDecimal.valueOf(1.0/numberOfOptions));
+                // Cuota decimal inicial uniforme: pool total (= n) / pool de la opción (= 1)
+                betOption.setCurrentRate(BigDecimal.valueOf(numberOfOptions));
                 betOption.setTotalPool(BigDecimal.ONE);
                 betOption.setStatus(BetOptionStatus.PENDING);
 
@@ -165,7 +167,7 @@ public class BetService {
             BetOption betOptionYes = new BetOption();
             betOptionYes.setBet(bet);
             betOptionYes.setDescription("Sí");
-            betOptionYes.setCurrentRate(BigDecimal.valueOf(0.5));
+            betOptionYes.setCurrentRate(BigDecimal.valueOf(2));
             betOptionYes.setTotalPool(BigDecimal.ONE);
             betOptionYes.setStatus(BetOptionStatus.PENDING);
 
@@ -173,7 +175,7 @@ public class BetService {
             BetOption betOptionNo = new BetOption();
             betOptionNo.setBet(bet);
             betOptionNo.setDescription("No");
-            betOptionNo.setCurrentRate(BigDecimal.valueOf(0.5));
+            betOptionNo.setCurrentRate(BigDecimal.valueOf(2));
             betOptionNo.setTotalPool(BigDecimal.ONE);
             betOptionNo.setStatus(BetOptionStatus.PENDING);
 

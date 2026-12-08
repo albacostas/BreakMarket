@@ -83,13 +83,13 @@ class BetOrderServiceAcceptanceTest {
         yes = new BetOption();
         yes.setUuid(YES_UUID);
         yes.setDescription("Sí");
-        yes.setCurrentRate(new BigDecimal("0.60"));
+        yes.setCurrentRate(new BigDecimal("1.6667"));
         yes.setTotalPool(BigDecimal.valueOf(60));
 
         no = new BetOption();
         no.setUuid(NO_UUID);
         no.setDescription("No");
-        no.setCurrentRate(new BigDecimal("0.40"));
+        no.setCurrentRate(new BigDecimal("2.5000"));
         no.setTotalPool(BigDecimal.valueOf(40));
 
         bet = new Bet();
@@ -129,13 +129,13 @@ class BetOrderServiceAcceptanceTest {
     @Test
     void createExecutesOrderWhenBuyHigherConditionIsMet() {
         CreateBetOrderDto dto = new CreateBetOrderDto(
-                USER_UUID, YES_UUID, 2, BetOrderType.BUY_HIGHER, new BigDecimal("0.50"));
+                USER_UUID, YES_UUID, 2, BetOrderType.BUY_HIGHER, new BigDecimal("1.50"));
 
         BetOrderDto result = service.create(BET_UUID, USER_UUID, dto);
 
         assertThat(result.status()).isEqualTo(BetOrderStatus.COMPLETED);
         assertThat(result.ticket()).isEqualTo(TICKET_UUID);
-        assertThat(user.getCoins()).isEqualByComparingTo("98.80");
+        assertThat(user.getCoins()).isEqualByComparingTo("98");
         assertThat(result.quantity()).isEqualTo(2);
         verify(ticketRepository).save(any(BetTicket.class));
         verify(betRepository).save(bet);
@@ -144,7 +144,7 @@ class BetOrderServiceAcceptanceTest {
     @Test
     void createKeepsOrderPendingWhenConditionIsNotMet() {
         CreateBetOrderDto dto = new CreateBetOrderDto(
-                USER_UUID, YES_UUID, 2, BetOrderType.BUY_HIGHER, new BigDecimal("0.90"));
+                USER_UUID, YES_UUID, 2, BetOrderType.BUY_HIGHER, new BigDecimal("2.00"));
 
         BetOrderDto result = service.create(BET_UUID, USER_UUID, dto);
 
@@ -157,12 +157,12 @@ class BetOrderServiceAcceptanceTest {
     @Test
     void createExecutesBuyLowerOrderWhenPriceIsBelowTarget() {
         CreateBetOrderDto dto = new CreateBetOrderDto(
-                USER_UUID, NO_UUID, 1, BetOrderType.BUY_LOWER, new BigDecimal("0.50"));
+                USER_UUID, NO_UUID, 1, BetOrderType.BUY_LOWER, new BigDecimal("3.00"));
 
         BetOrderDto result = service.create(BET_UUID, USER_UUID, dto);
 
         assertThat(result.status()).isEqualTo(BetOrderStatus.COMPLETED);
-        assertThat(user.getCoins()).isEqualByComparingTo("99.60");
+        assertThat(user.getCoins()).isEqualByComparingTo("99");
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.albadiego.breakmarket.service;
 
 import com.albadiego.breakmarket.dto.BetDto;
+import com.albadiego.breakmarket.dto.CreateBetDto;
 import com.albadiego.breakmarket.model.Bet;
 import com.albadiego.breakmarket.model.BetOption;
 import com.albadiego.breakmarket.model.BetTicket;
@@ -28,6 +29,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -102,6 +104,46 @@ class BetServiceAcceptanceTest {
         when(betRepository.findById(BET_UUID)).thenReturn(Optional.of(bet));
         when(betRepository.save(any(Bet.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(betRepository.existsByUuidAndCreator_Uuid(BET_UUID, USER_UUID)).thenReturn(true);
+    }
+
+    @Test
+    void createBetInitialisesUniformDecimalRates() throws Exception {
+        when(userRepository.findById(USER_UUID)).thenReturn(Optional.of(user));
+        when(coupleRepository.findById(couple.getUuid())).thenReturn(Optional.of(couple));
+
+        service.createBet(new CreateBetDto(
+                couple.getUuid(), BetType.YES_NO, "¿Romperán?", LocalDate.now().plusDays(7), null), USER_UUID);
+
+        ArgumentCaptor<Bet> captor = ArgumentCaptor.forClass(Bet.class);
+        verify(betRepository).save(captor.capture());
+        Bet saved = captor.getValue();
+
+        assertThat(saved.getBetOptions()).hasSize(2);
+        assertThat(saved.getBetOptions()).allSatisfy(option -> {
+            // Cuota decimal inicial uniforme: pool total (2) / pool de la opción (1)
+            assertThat(option.getCurrentRate()).isEqualByComparingTo(new BigDecimal("2"));
+            assertThat(option.getTotalPool()).isEqualByComparingTo(BigDecimal.ONE);
+        });
+    }
+
+    @Test
+    void createBetWithMultipleOptionsStartsWithNumberOfOptionsAsRate() throws Exception {
+        when(userRepository.findById(USER_UUID)).thenReturn(Optional.of(user));
+        when(coupleRepository.findById(couple.getUuid())).thenReturn(Optional.of(couple));
+
+        service.createBet(new CreateBetDto(
+                couple.getUuid(), BetType.PERSON, "¿Con quién?", LocalDate.now().plusDays(7),
+                List.of("Ana", "Luis", "Marta")), USER_UUID);
+
+        ArgumentCaptor<Bet> captor = ArgumentCaptor.forClass(Bet.class);
+        verify(betRepository).save(captor.capture());
+        Bet saved = captor.getValue();
+
+        assertThat(saved.getBetOptions()).hasSize(3);
+        assertThat(saved.getBetOptions()).allSatisfy(option -> {
+            assertThat(option.getCurrentRate()).isEqualByComparingTo(new BigDecimal("3"));
+            assertThat(option.getTotalPool()).isEqualByComparingTo(BigDecimal.ONE);
+        });
     }
 
     @Test

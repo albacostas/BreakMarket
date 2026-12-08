@@ -110,7 +110,7 @@ public class SeedInitialData implements CommandLineRunner {
             BetOption yes = new BetOption();
             yes.setBet(bet);
             yes.setDescription("Sí");
-            yes.setCurrentRate(BigDecimal.valueOf(0.5));
+            yes.setCurrentRate(BigDecimal.valueOf(2));
             yes.setTotalPool(BigDecimal.ONE);
             yes.setStatus(BetOptionStatus.PENDING);
             betOptionRepository.save(yes);
@@ -118,7 +118,7 @@ public class SeedInitialData implements CommandLineRunner {
             BetOption no = new BetOption();
             no.setBet(bet);
             no.setDescription("No");
-            no.setCurrentRate(BigDecimal.valueOf(0.5));
+            no.setCurrentRate(BigDecimal.valueOf(2));
             no.setTotalPool(BigDecimal.ONE);
             no.setStatus(BetOptionStatus.PENDING);
             betOptionRepository.save(no);

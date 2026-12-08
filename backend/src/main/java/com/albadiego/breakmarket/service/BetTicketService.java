@@ -124,7 +124,26 @@ public class BetTicketService {
         user.setCoins(user.getCoins().subtract(totalAmount));
         userRepository.save(user);
 
-        // Crear el ticket para el usuario
+        // Actualizar el pool de la opción elegida
+        selectedOption.setTotalPool(selectedOption.getTotalPool().add(totalAmount));
+
+        // Obtener el pool total del mercado
+        BigDecimal totalPool = bet.getBetOptions().stream()
+                .map(BetOption::getTotalPool)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        // Recalcular las cuotas decimales: currentRate = pool total / pool de la opción.
+        // Así, el premio de un ticket es quantity * currentRate.
+        for (BetOption option: bet.getBetOptions()) {
+            if(option.getTotalPool().compareTo(BigDecimal.ZERO) == 0) {
+                option.setCurrentRate(BigDecimal.ZERO);
+            }
+            else{
+                option.setCurrentRate(totalPool.divide(option.getTotalPool(), 4, RoundingMode.HALF_UP));
+            }
+        }
+
+        // Crear el ticket para el usuario con la cuota decimal vigente
         BetTicket ticket = new BetTicket();
         ticket.setUser(user);
         ticket.setBet(bet);
@@ -136,26 +155,6 @@ public class BetTicketService {
 
         // Guardar el ticket en la base de datos
         BetTicket createdTicket = ticketRepository.save(ticket);
-
-        // Actualizar el pool de la opción elegida
-        selectedOption.setTotalPool(selectedOption.getTotalPool().add(totalAmount));
-
-        // Obtener el pool total del mercado
-        BigDecimal totalPool = bet.getBetOptions().stream()
-                .map(BetOption::getTotalPool)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-        // Recalcular las cuotas decimales: rate = pool / totalPool de la opción (siempre >= 0)
-        for (BetOption option: bet.getBetOptions()) {
-            if(totalPool.compareTo(BigDecimal.ZERO) == 0) {
-                option.setCurrentRate(BigDecimal.ZERO);
-            }
-            else{
-                BigDecimal rate = option.getTotalPool()
-                        .divide(totalPool, 4, RoundingMode.HALF_UP);
-                option.setCurrentRate(rate.max(BigDecimal.ZERO));
-            }
-        }
 
         // Guardar la apuesta modificada
         Bet savedBet = betRepository.save(bet);

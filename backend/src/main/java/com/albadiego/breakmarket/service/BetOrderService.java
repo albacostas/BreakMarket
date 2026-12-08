@@ -178,8 +178,8 @@ public class BetOrderService {
         User managedUser = userRepository.findByIdForUpdate(user.getUuid())
                 .orElseThrow(() -> new UserNotFoundException(user.getUuid()));
 
-        // Comprobar que el usuario tiene las monedas suficientes
-        BigDecimal totalAmount = managedOption.getCurrentRate().multiply(BigDecimal.valueOf(order.getQuantity()));
+        // El coste del ticket son las fichas apostadas (quantity)
+        BigDecimal totalAmount = BigDecimal.valueOf(order.getQuantity());
         if (managedUser.getCoins().compareTo(totalAmount) < 0) {
             // Update the order status
             order.setStatus(BetOrderStatus.FAILED);
@@ -191,7 +191,24 @@ public class BetOrderService {
         managedUser.setCoins(managedUser.getCoins().subtract(totalAmount));
         userRepository.save(managedUser);
 
-        // Crear el ticket para el usuario
+        // Actualizar el número de opciones asociadas a una opción
+        managedOption.setTotalPool(managedOption.getTotalPool().add(totalAmount));
+
+        // Obtener el pool total del mercado
+        BigDecimal totalPool = managedBet.getBetOptions().stream()
+                .map(BetOption::getTotalPool)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        // Actualizar las cuotas decimales: currentRate = pool total / pool de la opción
+        for (BetOption op : managedBet.getBetOptions()) {
+            if (op.getTotalPool().compareTo(BigDecimal.ZERO) == 0) {
+                op.setCurrentRate(BigDecimal.ZERO);
+            } else {
+                op.setCurrentRate(totalPool.divide(op.getTotalPool(), 4, RoundingMode.HALF_UP));
+            }
+        }
+
+        // Crear el ticket para el usuario con la cuota decimal vigente
         BetTicket ticket = new BetTicket();
         ticket.setUser(managedUser);
         ticket.setBet(managedBet);
@@ -203,25 +220,6 @@ public class BetOrderService {
 
         // Guardar el ticket en la base de datos
         BetTicket createdTicket = ticketRepository.save(ticket);
-
-        // Actualizar el número de opciones asociadas a una opción
-        managedOption.setTotalPool(managedOption.getTotalPool().add(totalAmount));
-
-        // Obtener el número total de options
-        BigDecimal totalPool = managedBet.getBetOptions().stream()
-                .map(BetOption::getTotalPool)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-        // Actualizar los rates de todas las opciones
-        for (BetOption op : managedBet.getBetOptions()) {
-            if (totalPool.compareTo(BigDecimal.ZERO) == 0) {
-                option.setCurrentRate(BigDecimal.ZERO);
-            } else {
-                BigDecimal rate = option.getTotalPool()
-                        .divide(totalPool, 4, RoundingMode.HALF_UP);
-                option.setCurrentRate(rate.max(BigDecimal.ZERO));
-            }
-        }
 
         // Guardar la apuesta modificada
         betRepository.save(managedBet);
