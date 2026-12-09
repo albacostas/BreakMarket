@@ -28,13 +28,11 @@ import java.util.UUID;
 @Service
 @AllArgsConstructor
 @Transactional(readOnly = true)
-@PreAuthorize("isAuthenticated()")
 public class UserService {
     private final UserRepository userRepository;
     private final ObjectMapper mapper;
     private final PatchUtils patchUtils;
 
-    @PreAuthorize("hasRole('ADMIN')")
     public Page<UserDto> findAllUsers(String username, Pageable page) {
         // Crear el filtro de personas por nombre
         Specification<User> usernameFilter = UserSpecification.userUsernameEquals(username);

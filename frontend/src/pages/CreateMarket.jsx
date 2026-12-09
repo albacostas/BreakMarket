@@ -156,11 +156,17 @@ export default function CreateMarket() {
     setStep(step + 1)
   }
 
-  const setQuickClose = (hours) => {
-    const date = new Date(Date.now() + hours * 60 * 60 * 1000)
+  const setQuickClose = (days) => {
+    const date = new Date(Date.now() + days * 24 * 60 * 60 * 1000)
     const pad = (value) => String(value).padStart(2, '0')
-    const value = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+    const value = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
     setForm((current) => ({ ...current, closes_at: value }))
+  }
+
+  const todayStr = () => {
+    const now = new Date()
+    const pad = (value) => String(value).padStart(2, '0')
+    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
   }
 
   const submit = async () => {
@@ -169,8 +175,8 @@ export default function CreateMarket() {
     try {
       if (!user?.id) throw new Error('Debes iniciar sesión antes de crear un mercado.')
       if (!form.title.trim()) throw new Error('Escribe la pregunta del mercado.')
-      if (!form.closes_at) throw new Error('Indica la fecha y hora de cierre del mercado.')
-      if (new Date(form.closes_at).getTime() <= Date.now()) throw new Error('La fecha de cierre debe ser futura.')
+      if (!form.closes_at) throw new Error('Indica la fecha de cierre del mercado.')
+      if (form.closes_at < todayStr()) throw new Error('La fecha de cierre no puede ser pasada. Todas las mesas cierran a las 23:59 (hora de Madrid).')
       if (type !== 'YES_NO') {
         const validOptions = options.map((o) => o.trim()).filter(Boolean)
         if (validOptions.length < 2) throw new Error('Debes añadir al menos dos opciones para el mercado.')
@@ -392,14 +398,15 @@ export default function CreateMarket() {
                   </div>
                 )}
                 <label className="arcade-field arcade-field--date">
-                  <span className="field-label"><CalendarDays size={13} aria-hidden="true" /> Fecha y hora de cierre <i>OBLIGATORIO</i></span>
-                  <input type="datetime-local" value={form.closes_at} onChange={set('closes_at')} />
+                  <span className="field-label"><CalendarDays size={13} aria-hidden="true" /> Fecha de cierre <i>OBLIGATORIO</i></span>
+                  <input type="date" value={form.closes_at} onChange={set('closes_at')} />
+                  <small className="field-hint">Todas las mesas cierran a las 23:59 (hora de Madrid) del día elegido.</small>
                 </label>
                 <div className="close-presets">
                   <span>CIERRE RÁPIDO</span>
-                  <button type="button" onClick={() => setQuickClose(1)}>+1 hora</button>
-                  <button type="button" onClick={() => setQuickClose(24)}>+1 día</button>
-                  <button type="button" onClick={() => setQuickClose(168)}>+1 semana</button>
+                  <button type="button" onClick={() => setQuickClose(1)}>Mañana</button>
+                  <button type="button" onClick={() => setQuickClose(7)}>+7 días</button>
+                  <button type="button" onClick={() => setQuickClose(30)}>+30 días</button>
                 </div>
               </div>
 

@@ -177,6 +177,9 @@ public class UserController {
             @Parameter(description = "UUID del usuario", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
             @PathVariable UUID uuid
     ) {
+        if (principal == null) {
+            throw new AccessDeniedException("Autenticación requerida para consultar tickets");
+        }
         UserDto currentUser = userService.currentUser(principal);
         if (!currentUser.uuid().equals(uuid) && currentUser.role() != UserRole.ADMIN) {
             throw new AccessDeniedException("Solo puedes consultar tus propios tickets");
@@ -215,6 +218,9 @@ public class UserController {
             @Parameter(description = "UUID del usuario", example = "123e4567-e89b-12d3-a456-426614174000", required = true)
             @PathVariable UUID uuid
     ) {
+        if (principal == null) {
+            throw new AccessDeniedException("Autenticación requerida para consultar pedidos");
+        }
         UserDto currentUser = userService.currentUser(principal);
         if (!currentUser.uuid().equals(uuid) && currentUser.role() != UserRole.ADMIN) {
             throw new AccessDeniedException("Solo puedes consultar tus propios pedidos");

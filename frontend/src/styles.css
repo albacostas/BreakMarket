@@ -3004,6 +3004,8 @@ h1, h2, h3 {
 }
 .stats-grid article > span { font-family: var(--font-ui); font-size: 9px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--paper-muted); }
 .stats-grid article strong { display: block; margin-top: 14px; font-family: var(--font-pixel); font-size: 16px; line-height: 1.7; color: var(--ink); font-variant-numeric: tabular-nums; }
+.stats-grid article strong.positive { color: var(--cash-deep); }
+.stats-grid article strong.negative { color: var(--mult-deep); }
 .stats-grid article strong b, .ranking-table article strong small { color: var(--mult-deep); font-size: .55em; }
 .stats-grid article small { display: flex; align-items: center; gap: 5px; margin-top: 6px; font-family: var(--font-term); font-size: 14px; color: var(--paper-muted); }
 .balance-card {
@@ -3041,107 +3043,341 @@ h1, h2, h3 {
 .balance-card span { color: rgba(0, 25, 42, .8) !important; }
 .balance-card small { color: rgba(0, 25, 42, .8) !important; }
 .portfolio-list { padding: 20px; }
-.ticket-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 14px; }
+.ticket-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 34px 22px;
+  margin-top: 34px;
+  align-items: stretch;
+}
 
-.ticket-card {
+/* ---------------------------------------------------------------------------
+   TICKETS · SOBRES BOOSTER AL ESTILO BALATRO
+   Sobre de color plano + borde grueso + cartas asomando + sello circular.
+   ------------------------------------------------------------------------- */
+.pack {
+  --pack-bg: #16213e;
+  --pack-trim: #3d7bfd;
+  --pack-ink: #f4f1ea;
+  --pack-muted: #9db4dc;
+  --pack-cell: rgba(255, 255, 255, .07);
+  --pack-line: rgba(244, 241, 234, .26);
+  --pack-note: rgba(0, 0, 0, .22);
+  --seal-bg: #f4f1ea;
+  --seal-ink: #16213e;
+  --pack-shadow: #000;
   position: relative;
-  min-height: 186px;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 19px 15px 14px;
-  color: var(--ink);
-  border: 3px solid #000;
-  border-radius: 6px;
-  background: var(--paper);
-  box-shadow: 4px 4px 0 #000;
-  overflow: visible;
-  transition: transform .16s cubic-bezier(.2, .9, .3, 1.2), box-shadow .16s ease;
+  min-width: 0;
+  min-height: 258px;
+  padding: 10px;
+  border: 3px solid #0a0a10;
+  border-radius: 13px;
+  background-color: var(--pack-trim);
+  background-image:
+    repeating-linear-gradient(45deg, rgba(10, 10, 16, .2) 0 3px, transparent 3px 9px),
+    repeating-linear-gradient(-45deg, rgba(255, 255, 255, .16) 0 2px, transparent 2px 11px);
+  filter: drop-shadow(5px 5px 0 var(--pack-shadow));
+  transition: transform .16s cubic-bezier(.2, .9, .3, 1.25), filter .16s ease;
 }
-.ticket-card::before {
-  content: "TICKET";
-  position: absolute;
-  top: -11px;
-  left: 12px;
+.pack:hover { transform: translate(-2px, -5px) rotate(-.4deg); filter: drop-shadow(8px 8px 0 var(--pack-shadow)); }
+.pack-sheet {
+  position: relative;
   z-index: 2;
-  padding: 2px 7px;
-  border: 2px solid #000;
-  background: var(--chip);
-  color: #00131f;
-  font-family: var(--font-pixel);
-  font-size: 5.5px;
-  letter-spacing: .02em;
-  box-shadow: 2px 2px 0 #000;
-}
-.ticket-card > * { position: relative; z-index: 1; }
-.ticket-card .ticket-state { align-self: flex-start; }
-.ticket-card:hover { transform: translate(-1px, -4px) rotate(-.3deg); box-shadow: 6px 6px 0 #000; }
-.ticket-card .bet-row-main { flex: 1; }
-.ticket-card .bet-row-main h3 { font-size: 15px; line-height: 1.3; }
-.ticket-card .bet-row-main p { font-size: 10.5px; }
-.ticket-card .ticket-foot {
+  flex: 1;
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 9px;
-  margin-top: auto;
-  padding-top: 8px;
-  border-top: 2px dashed var(--line-ink);
+  flex-direction: column;
+  min-width: 0;
+  padding: 13px 12px 11px;
+  border: 3px solid #0a0a10;
+  border-radius: 8px;
+  background-color: var(--pack-bg);
+  background-image: repeating-linear-gradient(135deg, rgba(255, 255, 255, .035) 0 2px, transparent 2px 11px);
+  color: var(--pack-ink);
+  overflow: hidden;
 }
-.ticket-card .bet-amount, .ticket-card .potential { min-width: 0; }
-.ticket-card .bet-amount span, .ticket-card .potential span { font-size: 8px; }
-.ticket-card .bet-amount strong, .ticket-card .potential strong { font-size: 12px; }
-.ticket-serial { position: absolute; right: 10px; top: 8px; color: rgba(16, 16, 20, .4); font-family: var(--font-term); font-size: 14px; letter-spacing: .04em; }
-.ticket-state {
-  display: inline-flex;
+.pack-tab {
+  position: absolute;
+  z-index: 3;
+  top: -14px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-1.5deg);
+  padding: 3px 11px 4px;
+  border: 3px solid #0a0a10;
+  border-radius: 4px;
+  background: var(--pack-trim);
+  color: #0a0a10;
+  font-family: var(--font-pixel);
+  font-size: 6px;
+  line-height: 1.4;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  box-shadow: 3px 3px 0 #000;
+}
+.pack-peek {
+  position: absolute;
+  z-index: 1;
+  top: -15px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 7px;
+  pointer-events: none;
+}
+.pack-peek i {
+  position: relative;
+  width: 28px;
+  height: 40px;
+  border: 2px solid #0a0a10;
+  border-radius: 4px;
+  background: #f4f1ea;
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, .55);
+}
+.pack-peek i:nth-child(1) { transform: rotate(-9deg) translateY(4px); }
+.pack-peek i:nth-child(2) { transform: rotate(1deg) translateY(-1px); }
+.pack-peek i:nth-child(3) { transform: rotate(9deg) translateY(4px); }
+.pack-peek i::before, .pack-peek i::after {
+  position: absolute;
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  color: #101014;
+}
+.pack-peek i::before { content: "A"; top: 3px; left: 3px; }
+.pack-peek i:nth-child(2)::before { content: "K"; }
+.pack-peek i:nth-child(3)::before { content: "Q"; }
+.pack-peek i::after { content: "♥"; right: 3px; bottom: 2px; font-size: 9px; color: #b3202f; }
+.pack-peek i:nth-child(2)::after { content: "♠"; color: #101014; }
+.pack-peek i:nth-child(3)::after { content: "♦"; color: #b3202f; }
+.pack-head { position: relative; z-index: 1; padding-right: 50px; }
+.pack-eyebrow {
+  display: block;
+  margin-bottom: 5px;
+  font-family: var(--font-ui);
+  font-size: 7px;
+  font-weight: 700;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--pack-muted);
+}
+.pack-head h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -.01em;
+  color: var(--pack-ink);
+  overflow-wrap: anywhere;
+}
+.pack-option {
+  display: inline-block;
+  margin: 7px 0 0;
+  padding: 2px 7px;
+  border: 2px solid var(--pack-line);
+  border-radius: 3px;
+  background: var(--pack-cell);
+  font-family: var(--font-term);
+  font-size: 16px;
+  line-height: 1.15;
+  color: var(--pack-ink);
+  overflow-wrap: anywhere;
+}
+.pack-seal {
+  position: absolute;
+  z-index: 3;
+  top: 11px;
+  right: 11px;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 2px solid #0a0a10;
+  border-radius: 50%;
+  background: var(--seal-bg);
+  color: var(--seal-ink);
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: inset 0 0 0 3px rgba(10, 10, 16, .16), 3px 3px 0 #000;
+  transform: rotate(-8deg);
+}
+.pack-grid {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 11px 0 0;
+}
+.pack-grid > div {
+  min-width: 0;
+  padding: 5px 6px;
+  border: 2px solid var(--pack-line);
+  border-radius: 4px;
+  background: var(--pack-cell);
+}
+.pack-grid dt {
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: 7px;
+  font-weight: 700;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--pack-muted);
+}
+.pack-grid dd {
+  margin: 2px 0 0;
+  font-family: var(--font-term);
+  font-size: 18px;
+  line-height: 1;
+  color: var(--pack-ink);
+  overflow-wrap: anywhere;
+}
+.pack-note {
+  position: relative;
+  z-index: 1;
+  display: block;
+  margin-top: 9px;
+  padding: 5px 8px;
+  border-left: 4px solid var(--pack-trim);
+  background: var(--pack-note);
+  font-family: var(--font-term);
+  font-size: 14px;
+  line-height: 1.2;
+  color: var(--pack-ink);
+  overflow-wrap: anywhere;
+}
+.pack-foot {
+  position: relative;
+  z-index: 1;
+  display: flex;
   align-items: center;
-  padding: 2px 6px;
-  border: 2px solid #000;
-  border-radius: 2px;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 2px dashed var(--pack-line);
+}
+.pack-serial {
+  font-family: var(--font-term);
+  font-size: 14px;
+  letter-spacing: .06em;
+  color: var(--pack-muted);
+  white-space: nowrap;
+}
+.pack-stamp {
+  padding: 3px 7px;
+  border: 2px solid #0a0a10;
+  border-radius: 3px;
   font-family: var(--font-ui);
   font-size: 8px;
   font-weight: 700;
-  letter-spacing: .03em;
+  letter-spacing: .05em;
   text-transform: uppercase;
-  background: var(--paper-shade);
-  color: var(--ink);
+  white-space: nowrap;
+  box-shadow: 2px 2px 0 #000;
+  transform: rotate(-2deg);
 }
-.ticket-card.state-redeemed { background-color: #e9ffe9; box-shadow: 4px 4px 0 var(--cash); }
-.ticket-card.state-redeemed::before { content: "GANADA"; background: var(--cash); color: #000; }
-.ticket-card.state-redeemed::after {
+.pack-stamp-live { background: var(--chip); color: #00131f; }
+.pack-stamp-win { background: var(--cash); color: #05270f; }
+.pack-stamp-lost { background: #59636f; color: #f4f1ea; }
+.pack-foot-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; justify-content: flex-end; }
+.pack-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 3px solid #0a0a10;
+  border-radius: 5px;
+  background: var(--play);
+  color: #101014;
+  font-family: var(--font-ui);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  box-shadow: 3px 3px 0 #000;
+  transition: transform .1s ease, background .14s ease, box-shadow .1s ease;
+}
+.pack-open:hover { background: #ffb340; transform: translate(-1px, -1px); box-shadow: 4px 4px 0 #000; }
+.pack-open:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #000; }
+.pack-open:disabled { opacity: .55; cursor: wait; transform: none; box-shadow: 2px 2px 0 #000; }
+
+/* Ganada · dorado + foil */
+.pack-redeemed {
+  --pack-bg: #f0c000;
+  --pack-trim: #ffe27a;
+  --pack-ink: #14140f;
+  --pack-muted: #5f4a00;
+  --pack-cell: rgba(255, 255, 255, .34);
+  --pack-line: rgba(20, 20, 15, .32);
+  --pack-note: rgba(255, 255, 255, .3);
+  --seal-bg: #16213e;
+  --seal-ink: #ffd94a;
+  --pack-shadow: #806000;
+}
+.pack-redeemed .pack-sheet {
+  background-image:
+    repeating-linear-gradient(135deg, rgba(120, 88, 0, .12) 0 2px, transparent 2px 11px);
+}
+.pack-redeemed .pack-sheet::after {
   content: "";
   position: absolute;
   inset: 0;
   z-index: 0;
-  border-radius: inherit;
   pointer-events: none;
-  background: linear-gradient(112deg,
-    transparent 22%,
-    rgba(255, 77, 77, .14) 34%,
-    rgba(255, 152, 0, .18) 42%,
-    rgba(34, 197, 94, .14) 51%,
-    rgba(0, 157, 255, .16) 60%,
-    transparent 78%);
-  background-size: 220% 100%;
-  mix-blend-mode: multiply;
-  opacity: .6;
-  animation: foil-sweep 6.5s linear infinite;
+  background: repeating-linear-gradient(112deg,
+    transparent 0 16px,
+    rgba(255, 255, 255, .55) 16px 21px,
+    transparent 21px 36px);
+  background-size: 240% 100%;
+  opacity: .38;
+  animation: foil-sweep 5.5s linear infinite;
 }
-.ticket-card.state-redeemed .ticket-state { background: var(--cash); color: #000; }
-.ticket-card.state-lost {
-  background: #c3cad4;
-  color: #222833;
-  filter: grayscale(.85);
-  box-shadow: 4px 4px 0 #2c3547;
-  clip-path: polygon(0 0, 100% 0, 100% 41%, 97% 46%, 100% 51%, 100% 100%, 0 100%, 0 55%, 3% 50%, 0 45%);
+
+/* Perdida · gris apagado + borde rasgado */
+.pack-lost {
+  --pack-bg: #2a2a3a;
+  --pack-trim: #5b5b70;
+  --pack-ink: #d9d9e4;
+  --pack-muted: #9393a8;
+  --pack-cell: rgba(255, 255, 255, .05);
+  --pack-line: rgba(217, 217, 228, .22);
+  --pack-note: rgba(0, 0, 0, .26);
+  --seal-bg: #15151d;
+  --seal-ink: #9a9ab0;
+  --pack-shadow: #111119;
 }
-.ticket-card.state-lost::before { content: "PERDIDA"; background: #59636f; color: #fff; top: 5px; }
-.ticket-card.state-lost .ticket-state { background: #2c3547; color: #f4f1ea; }
-.ticket-card.state-lost .bet-row-main h3 { text-decoration: line-through; text-decoration-thickness: 2px; }
-.ticket-card.order-card { background-color: #eef7ff; border-left: 7px solid var(--chip); box-shadow: 4px 4px 0 #000; }
-.ticket-card.order-card::before { content: "PEDIDO"; background: var(--chip); color: #00131f; }
-.ticket-card.order-card:hover { box-shadow: 6px 6px 0 var(--chip); }
-.ticket-card .order-cancel { align-self: flex-start; }
+.pack-lost .pack-sheet {
+  clip-path: polygon(
+    0 0, 7% 2%, 14% 0, 21% 2%, 28% 0, 35% 2%, 42% 0, 49% 2%, 56% 0, 63% 2%, 70% 0, 77% 2%, 84% 0, 91% 2%, 100% 0,
+    100% 100%, 94% 98%, 88% 100%, 82% 98%, 76% 100%, 70% 98%, 64% 100%, 58% 98%, 52% 100%, 46% 98%, 40% 100%,
+    34% 98%, 28% 100%, 22% 98%, 16% 100%, 10% 98%, 4% 100%, 0 98%);
+}
+.pack-lost .pack-head h3 { text-decoration: line-through; text-decoration-thickness: 2px; }
+.pack-lost .pack-peek i { filter: grayscale(1); opacity: .72; }
+
+/* Pedido automático · verde espectral */
+.pack-order {
+  --pack-bg: #14342a;
+  --pack-trim: #37a06f;
+  --pack-ink: #eafff4;
+  --pack-muted: #91c9ae;
+  --pack-cell: rgba(255, 255, 255, .06);
+  --pack-line: rgba(234, 255, 244, .22);
+  --pack-note: rgba(0, 0, 0, .24);
+  --seal-bg: #ffcc4d;
+  --seal-ink: #14342a;
+  --pack-shadow: #000;
+}
 
 .bet-status-icon {
   width: 38px;
@@ -3481,7 +3717,7 @@ h1, h2, h3 {
 @keyframes skeleton-pulse { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
 
 .market-grid > *, .flames-row > *, .activity-list > article, .comments article,
-.evidence-list > *, .order-list > *, .portfolio-list .bet-row, .ranking-table > article {
+.evidence-list > *, .order-list > *, .portfolio-list .pack, .ranking-table > article {
   animation: bm-rise .42s cubic-bezier(.22, .61, .36, 1) backwards;
 }
 .market-grid > :nth-child(2), .flames-row > :nth-child(2) { animation-delay: 40ms; }
@@ -3690,7 +3926,8 @@ h1, h2, h3 {
   .evidence-review-actions button { justify-content: center; }
   .create-actions { flex-direction: column-reverse; }
   .next-button, .back-button { width: 100%; }
-  .ticket-card { min-height: 0; }
+  .pack { min-height: 0; }
+  .ticket-grid { gap: 32px 0; margin-top: 36px; }
   .podium { gap: 7px; min-height: 258px; padding-top: 24px; }
   .podium-user { width: 32%; min-height: 184px; padding: 32px 5px 10px; box-shadow: 3px 3px 0 #000; }
   .podium-user.place-1 { min-height: 220px; box-shadow: 4px 4px 0 #000; }
@@ -3717,6 +3954,15 @@ h1, h2, h3 {
   .order-item { flex-wrap: wrap; }
   .review-heading h1, .portfolio-page h1, .leaderboard-heading h1 { font-size: clamp(18px, 6.4vw, 26px); }
   .leaderboard-heading { align-items: flex-start; flex-direction: column; }
+  .pack { padding: 9px; }
+  .pack-sheet { padding: 12px 10px 10px; }
+  .pack-head { padding-right: 44px; }
+  .pack-head h3 { font-size: 15px; }
+  .pack-seal { width: 42px; height: 42px; font-size: 19px; }
+  .pack-grid { gap: 5px; }
+  .pack-grid dt { font-size: 6.5px; }
+  .pack-grid dd { font-size: 16px; }
+  .pack-foot { flex-wrap: wrap; }
 }
 
 @media (max-width: 380px) {
@@ -3754,9 +4000,9 @@ h1, h2, h3 {
   .app-shell::before, .app-shell::after, .crt-overlay::before,
   .feed-masthead, .masthead-ticker-track, .feed-masthead::after,
   .market-grid > *, .flames-row > *, .activity-list > article, .comments article,
-  .evidence-list > *, .order-list > *, .portfolio-list .bet-row, .ranking-table > article,
+  .evidence-list > *, .order-list > *, .portfolio-list .pack, .ranking-table > article,
   .joker-card, .card-edition.poly, .joker-edition.edition-poly, .market-card::after,
-  .featured-card::after, .ticket-card.state-redeemed::after, .heart-seal,
+  .featured-card::after, .pack-redeemed .pack-sheet::after, .heart-seal,
   .podium-user.place-1 .podium-crown, .podium-user .podium-foil,
   .chart-card::after, .notif-button.has-unread, .status-led,
   .skeleton, .confirmed svg, .confirmed h3, .pick-float {
@@ -5375,4 +5621,294 @@ h1, h2, h3 {
   .market-card.joker-trading-card .jc-bounty-note { display: none; }
   .market-card.joker-trading-card .jc-bets button span { font-size: 11.5px; }
   .market-card.joker-trading-card .jc-bets button b { font-size: 8px; }
+}
+
+/* ---------------------------------------------------------------------------
+   TICKETS · SOBRES BOOSTER BALATRO (inspirado en sobres.png)
+   Sobre foil vertical con sellado dentado arriba/abajo, silueta central,
+   banda dorada TICKET PACK y ficha de datos debajo.
+   ------------------------------------------------------------------------- */
+.ticket-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 232px), 1fr)); gap: 30px 20px; }
+.pack.booster {
+  --pack-bg: #16213e;
+  --pack-trim: #3d7bfd;
+  --pack-ink: #f4f1ea;
+  --pack-muted: #9db4dc;
+  --pack-cell: rgba(255, 255, 255, .07);
+  --pack-line: rgba(244, 241, 234, .26);
+  --pack-note: rgba(0, 0, 0, .22);
+  --pack-shadow: #000;
+  padding: 0;
+  border: 3px solid #0a0a10;
+  border-radius: 10px;
+  background: #dfe4f2;
+  filter: drop-shadow(6px 6px 0 var(--pack-shadow));
+  overflow: visible;
+}
+.pack.booster:hover { transform: translate(-2px, -5px) rotate(-.5deg); }
+.pack-pending { --pack-bg: #4b3fa3; --pack-trim: #8f7bff; }
+.pack-redeemed { --pack-bg: #8a6a00; --pack-trim: #ffd94a; }
+.pack-lost { --pack-bg: #33333f; --pack-trim: #7a7a8c; }
+.pack-order { --pack-bg: #1d5c48; --pack-trim: #37a06f; }
+.booster-crimp {
+  display: block;
+  height: 20px;
+  margin: 0;
+  border-bottom: 3px solid #0a0a10;
+  border-radius: 7px 7px 0 0;
+  background: repeating-linear-gradient(90deg, #f2f5fd 0 3px, #b9c2da 3px 6px);
+}
+.pack.booster > .booster-crimp:last-child { border-bottom: 0; border-top: 3px solid #0a0a10; border-radius: 0 0 7px 7px; }
+.booster-body {
+  position: relative;
+  padding: 10px 12px 12px;
+  background:
+    linear-gradient(115deg, rgba(255,255,255,.34) 0 12%, transparent 12% 26%, rgba(255,255,255,.16) 26% 30%, transparent 30% 55%, rgba(255,255,255,.28) 55% 62%, transparent 62%),
+    radial-gradient(120% 90% at 20% 0%, rgba(255,255,255,.5), transparent 55%),
+    radial-gradient(130% 100% at 85% 30%, rgba(0,255,220,.35), transparent 55%),
+    radial-gradient(140% 110% at 50% 100%, rgba(255,80,220,.4), transparent 60%),
+    linear-gradient(160deg, #8f7bff, #5b6cff 30%, #4b3fa3 62%, #2c2560);
+  overflow: hidden;
+}
+.pack-redeemed .booster-body {
+  background:
+    linear-gradient(115deg, rgba(255,255,255,.45) 0 12%, transparent 12% 26%, rgba(255,255,255,.22) 26% 30%, transparent 30% 55%, rgba(255,255,255,.34) 55% 62%, transparent 62%),
+    radial-gradient(120% 90% at 20% 0%, rgba(255,255,255,.65), transparent 55%),
+    linear-gradient(160deg, #ffe27a, #f0c000 40%, #9a7200 100%);
+}
+.pack-lost .booster-body {
+  background:
+    linear-gradient(115deg, rgba(255,255,255,.18) 0 12%, transparent 12% 30%, rgba(255,255,255,.1) 30% 34%, transparent 34%),
+    linear-gradient(160deg, #565664, #33333f 55%, #1c1c24);
+}
+.pack-lost .booster-body::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(-45deg, transparent 0 14px, rgba(0,0,0,.28) 14px 16px);
+}
+.pack-order .booster-body {
+  background:
+    linear-gradient(115deg, rgba(255,255,255,.3) 0 12%, transparent 12% 30%, rgba(255,255,255,.14) 30% 34%, transparent 34%),
+    linear-gradient(160deg, #37a06f, #1d5c48 60%, #0e2e23);
+}
+.booster-tier {
+  display: block;
+  text-align: center;
+  font-family: var(--font-pixel);
+  font-size: 13px;
+  letter-spacing: .14em;
+  color: #fff;
+  text-shadow: 2px 2px 0 #0a0a10, -1px -1px 0 #0a0a10, 1px -1px 0 #0a0a10, -1px 1px 0 #0a0a10;
+  text-transform: uppercase;
+}
+.booster-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 104px;
+  margin: 2px 0 0;
+  color: rgba(255,255,255,.92);
+  filter: drop-shadow(2px 2px 0 rgba(10,10,16,.65));
+}
+.booster-art svg { opacity: .95; }
+.booster-shine {
+  position: absolute; inset: -6px -20px; pointer-events: none;
+  background: linear-gradient(105deg, transparent 42%, rgba(255,255,255,.55) 50%, transparent 58%);
+  background-size: 250% 100%;
+  animation: foil-sweep 4.5s linear infinite;
+  opacity: .5;
+}
+.booster-band {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 6px -6px 0;
+  padding: 7px 8px;
+  border: 3px solid #0a0a10;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #ffcf5e, #e09b1f);
+  box-shadow: 3px 3px 0 #000;
+  transform: rotate(-1deg);
+}
+.booster-band span {
+  font-family: var(--font-ui); font-size: 10px; font-weight: 800; letter-spacing: .06em;
+  text-transform: uppercase; color: #2a1c00;
+}
+.booster-band strong {
+  font-family: var(--font-pixel); font-size: 13px; letter-spacing: .05em;
+  color: #fff; text-shadow: 2px 2px 0 #0a0a10, -1px -1px 0 #0a0a10, 1px -1px 0 #0a0a10, -1px 1px 0 #0a0a10;
+}
+.booster-info {
+  position: relative; z-index: 1;
+  margin-top: 8px;
+  padding: 9px 9px 8px;
+  border: 3px solid #0a0a10;
+  border-radius: 6px;
+  background: rgba(10, 12, 24, .82);
+  color: #f4f1ea;
+}
+.booster-info h3 {
+  margin: 0; font-family: var(--font-display); font-size: 14px; font-weight: 700; line-height: 1.25;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.pack-lost .booster-info h3 { text-decoration: line-through; text-decoration-thickness: 2px; }
+@media (max-width: 720px) {
+  .ticket-grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 24px 14px; }
+  .booster-art { min-height: 88px; }
+  .booster-art svg { width: 60px; height: 60px; }
+}
+
+/* ---------------------------------------------------------------------------
+   TICKETS · CARTAS ESPECTRALES BALATRO (v2, corrige recorte + estilo sobre)
+   Marco doble pixelado lavanda/pizarra, arte índigo marmolado, cartela clara
+   con rombos, sombra dura. Sin desbordes: ancho fluido y sin tilt que recorte.
+   ------------------------------------------------------------------------- */
+.pack.booster {
+  width: 100%;
+  max-width: 300px;
+  margin-inline: auto;
+  padding: 7px;
+  border: 3px solid #a5b4fc;
+  outline: 3px solid #64748b;
+  outline-offset: -1px;
+  border-radius: 12px;
+  background: #1e1b4b;
+  box-shadow: 0 6px 0 #090d16;
+  filter: none;
+  overflow: visible;
+  transform: none;
+}
+.pack.booster:hover { transform: translateY(-4px); filter: none; box-shadow: 0 10px 0 #090d16; }
+.pack-pending { --pack-bg: #1e1b4b; }
+.pack-redeemed { --pack-bg: #2a230f; }
+.pack-lost { --pack-bg: #23232e; }
+.pack-order { --pack-bg: #123f33; }
+.booster-crimp {
+  height: 12px;
+  margin: 0 1px;
+  border: 2px solid #0a0a10;
+  border-radius: 5px;
+  background: repeating-linear-gradient(90deg, #e6eaf6 0 3px, #aeb8d2 3px 6px);
+}
+.pack.booster > .booster-crimp:last-child { border-top: 2px solid #0a0a10; }
+.booster-body {
+  margin-top: 7px;
+  padding: 10px 10px 11px;
+  border: 2px solid #0a0a10;
+  border-radius: 8px;
+  background:
+    radial-gradient(90% 60% at 20% 8%, rgba(56, 189, 248, .5), transparent 60%),
+    radial-gradient(90% 70% at 85% 25%, rgba(168, 85, 247, .55), transparent 60%),
+    radial-gradient(60% 45% at 60% 55%, rgba(253, 224, 71, .28), transparent 65%),
+    radial-gradient(120% 100% at 50% 110%, rgba(56, 189, 248, .25), transparent 55%),
+    linear-gradient(165deg, #2b2668, #1e1b4b 55%, #141238);
+  box-shadow: inset 0 0 0 2px rgba(165, 180, 252, .35), inset 0 -14px 28px rgba(0, 0, 0, .35);
+  overflow: hidden;
+}
+.pack-redeemed .booster-body {
+  background:
+    radial-gradient(90% 60% at 20% 8%, rgba(253, 224, 71, .6), transparent 60%),
+    radial-gradient(90% 70% at 85% 25%, rgba(240, 192, 0, .5), transparent 60%),
+    radial-gradient(120% 100% at 50% 110%, rgba(255, 255, 255, .3), transparent 55%),
+    linear-gradient(165deg, #4a3d10, #2a230f 60%, #171204);
+}
+.pack-lost .booster-body {
+  background:
+    radial-gradient(90% 60% at 20% 8%, rgba(148, 163, 184, .3), transparent 60%),
+    linear-gradient(165deg, #3a3a48, #23232e 60%, #14141a);
+}
+.pack-lost .booster-body::after { content: none; }
+.pack-order .booster-body {
+  background:
+    radial-gradient(90% 60% at 20% 8%, rgba(52, 211, 153, .45), transparent 60%),
+    radial-gradient(90% 70% at 85% 25%, rgba(56, 189, 248, .35), transparent 60%),
+    linear-gradient(165deg, #1d5c48, #123f33 60%, #0b2921);
+}
+.booster-tier {
+  font-size: 10px;
+  letter-spacing: .22em;
+  color: #c7d2fe;
+  text-shadow: 1px 1px 0 #0a0a10;
+}
+.booster-art { min-height: 96px; color: rgba(255, 255, 255, .95); filter: drop-shadow(0 0 10px rgba(56, 189, 248, .55)); }
+.pack-redeemed .booster-art { filter: drop-shadow(0 0 12px rgba(253, 224, 71, .7)); color: #fff7d6; }
+.pack-lost .booster-art { filter: grayscale(1); opacity: .6; color: #cbd5e1; }
+.booster-art svg { width: 64px; height: 64px; }
+.booster-shine { animation-duration: 6s; opacity: .35; }
+/* Cartela clara con rombos, como las espectrales */
+.booster-band {
+  margin: 8px 0 0;
+  background: #e2e8f0;
+  border: 2px solid #0a0a10;
+  box-shadow: 2px 2px 0 #000;
+  transform: none;
+  gap: 6px;
+}
+.booster-band::before, .booster-band::after {
+  content: "❖";
+  font-size: 11px;
+  color: #475569;
+}
+.booster-band span { color: #334155; font-size: 9px; }
+.booster-band strong {
+  color: #1e1b4b;
+  font-size: 12px;
+  text-shadow: none;
+}
+.pack-lost .booster-band { background: #cbd5e1; }
+.booster-info {
+  margin-top: 8px;
+  background: rgba(9, 13, 22, .88);
+  border: 2px solid rgba(165, 180, 252, .5);
+  border-radius: 6px;
+}
+@media (max-width: 720px) {
+  .ticket-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 24px 14px; }
+  .booster-art { min-height: 84px; }
+  .booster-art svg { width: 56px; height: 56px; }
+}
+
+/* ---------------------------------------------------------------------------
+   TICKETS · UNIFORMIDAD: todas las cartas iguales, sin ajuste al contenido.
+   Zonas con altura fija, pie anclado abajo, hueco permitido si falta texto.
+   ------------------------------------------------------------------------- */
+.ticket-grid { align-items: stretch; }
+.pack.booster { height: 100%; display: flex; flex-direction: column; }
+.pack.booster .booster-body { flex: 1; display: flex; flex-direction: column; }
+.pack.booster .booster-info { flex: 1; display: flex; flex-direction: column; }
+.pack.booster .booster-art { flex: none; height: 96px; min-height: 96px; }
+.pack.booster .booster-band { flex: none; }
+.pack.booster .booster-info h3 {
+  flex: none;
+  min-height: 2.5em;
+  max-height: 2.5em;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.pack.booster .pack-option {
+  flex: none;
+  min-height: 1.5em;
+  max-height: 1.5em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+}
+.pack.booster .pack-grid { flex: none; grid-template-columns: repeat(3, 1fr); }
+.pack.booster .pack-grid > div {
+  min-height: 62px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+}
+.pack.booster .pack-grid dd { font-variant-numeric: tabular-nums; }
+.pack.booster .pack-note { flex: none; }
+.pack.booster .pack-foot { margin-top: auto; padding-top: 10px; min-height: 40px; }
+@media (max-width: 720px) {
+  .pack.booster .pack-grid > div { min-height: 58px; }
 }
