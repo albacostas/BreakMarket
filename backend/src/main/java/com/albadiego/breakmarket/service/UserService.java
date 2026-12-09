@@ -151,7 +151,8 @@ public class UserService {
         return UserDto.from(userRepository.save(user));
     }
 
-    public User getUserFromSub(String sub) throws UserSubNotFoundException {
-        return userRepository.findBySub(sub).orElseThrow(() -> new UserSubNotFoundException(sub));
+    public UUID getUserFromSub(String sub) throws UserSubNotFoundException {
+        User user = userRepository.findBySub(sub).orElseThrow(() -> new UserSubNotFoundException(sub));
+        return user.getUuid();
     }
 }

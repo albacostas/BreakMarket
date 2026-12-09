@@ -12,6 +12,8 @@ import com.albadiego.breakmarket.utils.enums.BetOrderType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
@@ -26,6 +28,7 @@ public class BetEventListener {
     private final ApplicationEventPublisher eventPublisher;
 
 
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void whenBetRateUpdated(BetRateUpdatedEvent event) {
         // Obtener la lista de pedidos de apuesta para este evento
@@ -95,6 +98,7 @@ public class BetEventListener {
         }
     }
 
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void whenBetClosedEventListener(BetClosedEvent event) {
         // Obtener la lista de pedidos para esta apuesta

@@ -36,10 +36,10 @@ public class BetSseAdapter {
     @GetMapping(produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter subscribeToBets(@AuthenticationPrincipal Jwt principal) throws UserNotFoundException {
         // Comprobar que el usuario es correcto
-        User user = userService.getUserFromSub(principal.getSubject());
+        UUID userUUID = userService.getUserFromSub(principal.getSubject());
 
         SseEmitter emitter = new SseEmitter(0L);
-        NotificationSubscriber subscriber = new NotificationSubscriber(emitter, user.getUuid());
+        NotificationSubscriber subscriber = new NotificationSubscriber(emitter, userUUID);
         subscribers.add(subscriber);
 
         emitter.onCompletion(() -> subscribers.remove(subscriber));
