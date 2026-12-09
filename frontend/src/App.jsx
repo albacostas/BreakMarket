@@ -1,6 +1,6 @@
 import { Route, Routes } from 'react-router-dom'
 import Header from './components/Header.jsx'
-import { DesktopNav, BottomNav } from './components/SideNav.jsx'
+import { BottomNav } from './components/SideNav.jsx'
 import BetSlip from './components/BetSlip.jsx'
 import BetUpdateStream from './components/BetUpdateStream.jsx'
 import NotificationPoller from './components/NotificationPoller.jsx'
@@ -16,7 +16,6 @@ export default function App() {
   return (
     <div className="app-shell">
       <Header />
-      <DesktopNav />
       <main className="main-content" id="main-content">
         <Routes>
           <Route path="/" element={<Feed />} />
@@ -32,6 +31,7 @@ export default function App() {
       <BetSlip />
       <BetUpdateStream />
       <NotificationPoller />
+      <div className="crt-overlay" aria-hidden="true" />
     </div>
   )
 }

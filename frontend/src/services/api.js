@@ -207,7 +207,7 @@ const getBackendMarkets = async (params = {}) => {
   const bets = await getCollection('/bets', {
     requiresAuth: false,
     params: {
-      state: 'ACTIVE',
+      state: params.state || 'ACTIVE',
       description: params.search || undefined,
       type: params.type && params.type !== 'ALL' ? params.type : undefined,
     },

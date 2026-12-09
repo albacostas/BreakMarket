@@ -1,8 +1,87 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, ArrowRight, Plus, Trash2, Heart } from 'lucide-react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  CalendarDays,
+  Check,
+  Club,
+  Coins,
+  Crown,
+  Diamond,
+  Heart,
+  Layers,
+  Plus,
+  Scale,
+  Sparkles,
+  Spade,
+  Trash2,
+  Users,
+  Zap,
+} from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { coupleService, marketService, personService } from '../services/api.js'
 import { useAuth } from '../context/AuthContext.jsx'
+
+const STEPS = [
+  { id: 1, name: 'Ciega pequeña', hint: 'Elige el joker', Icon: Spade },
+  { id: 2, name: 'Ciega grande', hint: 'Protagonistas', Icon: Users },
+  { id: 3, name: 'Ciega jefe', hint: 'Publica la mano', Icon: Crown },
+]
+
+const MARKET_TYPES = [
+  {
+    value: 'YES_NO',
+    tone: 'red',
+    badge: 'COMÚN',
+    name: 'JOKER CARMESÍ',
+    title: 'Sí / No',
+    desc: 'Dos caras, una sola jugada. Puro cara o cruz.',
+    effect: 'Al elegir: duplica la tensión en la mesa.',
+    Icon: Scale,
+    Suit: Heart,
+    rank: 'A',
+    statLabel: 'MULT',
+    statValue: '×2',
+  },
+  {
+    value: 'PERSON',
+    tone: 'blue',
+    badge: 'POCO COMÚN',
+    name: 'JOKER ELÉCTRICO',
+    title: 'Por persona',
+    desc: 'Reparte el salseo entre varios sospechosos.',
+    effect: 'Al elegir: +50 fichas por cada sospechoso.',
+    Icon: Users,
+    Suit: Spade,
+    rank: 'K',
+    statLabel: 'CHIPS',
+    statValue: '+50',
+  },
+  {
+    value: 'DATE',
+    tone: 'gold',
+    badge: 'LEGENDARIO',
+    name: 'JOKER LEGENDARIO',
+    title: 'Por fecha',
+    desc: 'El calendario decide quién cae primero.',
+    effect: 'Al elegir: el tiempo juega a tu favor.',
+    Icon: CalendarDays,
+    Suit: Diamond,
+    rank: 'Q',
+    statLabel: 'ORO',
+    statValue: '×1.5',
+  },
+]
+
+const OPTION_SUITS = [Spade, Heart, Diamond, Club]
+
+const initials = (name = '') => name
+  .trim()
+  .split(/\s+/)
+  .slice(0, 2)
+  .map((part) => part.charAt(0))
+  .join('')
+  .toUpperCase() || '?'
 
 export default function CreateMarket() {
   const [step, setStep] = useState(1)
@@ -26,6 +105,15 @@ export default function CreateMarket() {
     const query = coupleSearch.trim().toLocaleLowerCase()
     return couples.filter((couple) => couple.members.some((member) => member.fullName.toLocaleLowerCase().includes(query)))
   }, [couples, coupleSearch])
+
+  const selectedType = MARKET_TYPES.find((item) => item.value === type) || MARKET_TYPES[0]
+  const SelectedTypeIcon = selectedType.Icon
+  const forgedNames = (coupleMode === 'existing' && selectedCouple
+    ? selectedCouple.members.map((member) => member.fullName)
+    : [form.person_a, form.person_b]
+  ).map((name) => (name || '').trim()).filter(Boolean)
+  const forgedOptions = (type === 'YES_NO' ? ['Sí', 'No'] : options.map((option) => option.trim()).filter(Boolean)).slice(0, 4)
+  const forgedClose = form.closes_at ? `${form.closes_at.slice(8, 10)}/${form.closes_at.slice(5, 7)}` : 'sin fecha'
 
   useEffect(() => {
     if (step !== 2 || couplesLoaded || couplesLoading || couplesError) return
@@ -60,6 +148,13 @@ export default function CreateMarket() {
       }
     }
     setStep(step + 1)
+  }
+
+  const setQuickClose = (hours) => {
+    const date = new Date(Date.now() + hours * 60 * 60 * 1000)
+    const pad = (value) => String(value).padStart(2, '0')
+    const value = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+    setForm((current) => ({ ...current, closes_at: value }))
   }
 
   const submit = async () => {
@@ -102,63 +197,247 @@ export default function CreateMarket() {
   }
 
   return (
-    <div className="create-page">
-      <div className="create-heading">
-        <button type="button" aria-label="Volver" onClick={() => (step > 1 ? setStep(step - 1) : navigate('/'))}><ArrowLeft size={18} /></button>
-        <div><span>Paso {step} de 3</span><div className="step-line"><i style={{ width: `${step * 33.33}%` }} /></div></div>
-      </div>
-      <div className="create-card glass">
-        {step === 1 && <>
-          <div className="create-title"><h1>Abre una nueva mesa</h1><p>Elige el formato del mercado y prepara la jugada.</p></div>
-          <div className="type-grid">
-            {[['YES_NO', 'Sí / No', 'Dos resultados posibles', '⚖️'], ['PERSON', 'Por persona', 'Elige entre varias personas', '🐍'], ['DATE', 'Por fecha', 'Elige entre varias fechas', '⏳']].map(([value, title, desc, icon]) => (
-              <button key={value} type="button" className={type === value ? 'active' : ''} onClick={() => { setType(value); if (value === 'DATE') setOptions(['2026-12-01', '2026-12-31']); else if (value === 'PERSON') setOptions(['Con su ex', 'Compañero/a']) }}>
-                <span aria-hidden="true">{icon}</span><strong>{title}</strong><small>{desc}</small>
+    <div className="create-page create-page--balatro">
+      <section className="create-hud" aria-label="Progreso de la partida">
+        <div className="create-hud-top">
+          <span className="hud-ante">ANTE <b>1</b></span>
+          <span className="hud-round"><Spade size={10} aria-hidden="true" /> MANO {step}/3</span>
+          <span className="hud-credits"><Coins size={12} aria-hidden="true" /> KARMA <b>∞</b></span>
+        </div>
+        <div className="blind-track" role="list">
+          {STEPS.map(({ id, name, hint, Icon }) => {
+            const state = step > id ? 'is-cleared' : step === id ? 'is-active' : 'is-locked'
+            return (
+              <button
+                key={id}
+                type="button"
+                role="listitem"
+                className={`blind ${state}`}
+                disabled={id > step}
+                aria-current={step === id ? 'step' : undefined}
+                onClick={() => (id < step ? setStep(id) : undefined)}
+              >
+                <span className="blind-icon"><Icon size={16} aria-hidden="true" /></span>
+                <span className="blind-copy"><b>{name}</b><small>{hint}</small></span>
+                <span className="blind-state">
+                  {step > id ? <><Check size={10} aria-hidden="true" /> HECHA</> : step === id ? 'EN JUEGO' : 'BLOQ.'}
+                </span>
               </button>
-            ))}
-          </div>
-        </>}
-        {step === 2 && <>
-          <div className="create-title"><h1>Elige la pareja</h1><p>Cada apuesta se crea sobre una pareja. Busca una existente o registra una nueva.</p></div>
-          <div className="create-form">
-            <label>Título / Pregunta<input value={form.title} onChange={set('title')} placeholder="¿Romperán antes de fin de año?" /></label>
-            <div className="couple-mode-tabs" role="tablist" aria-label="Cómo elegir la pareja">
-              <button type="button" role="tab" aria-selected={coupleMode === 'existing'} className={coupleMode === 'existing' ? 'active' : ''} onClick={() => { setCoupleMode('existing'); setSelectedCouple(null); setError('') }}>Pareja existente</button>
-              <button type="button" role="tab" aria-selected={coupleMode === 'new'} className={coupleMode === 'new' ? 'active' : ''} onClick={() => { setCoupleMode('new'); setSelectedCouple(null); setError('') }}>Crear pareja</button>
+            )
+          })}
+        </div>
+      </section>
+
+      <div className="create-mat">
+        <div className="create-card glass">
+          <div className="create-heading">
+            <button type="button" aria-label="Volver" onClick={() => (step > 1 ? setStep(step - 1) : navigate('/'))}><ArrowLeft size={18} /></button>
+            <div>
+              <span>Ronda {step} de 3 · Ante 1</span>
+              <div className="step-line"><i style={{ width: `${step * 33.33}%` }} /></div>
             </div>
-            {coupleMode === 'existing' ? <>
-              <label>Buscar por nombre<input value={coupleSearch} onChange={(event) => setCoupleSearch(event.target.value)} placeholder="Escribe el nombre de una persona" /></label>
-              {couplesLoading ? <p className="couple-state">Cargando parejas...</p> : couplesError ? <div className="form-error" role="alert">{couplesError}<button type="button" onClick={() => setCouplesError('')}>Reintentar</button></div> : (
-                <div className="couple-results">
-                  {filteredCouples.map((couple) => (
-                    <button type="button" key={couple.uuid} className={`couple-option ${selectedCouple?.uuid === couple.uuid ? 'selected' : ''}`} onClick={() => setSelectedCouple(couple)}>
-                      <span>{couple.members.map((member) => member.fullName).join(' ♥ ')}</span>
-                      <small>{couple.status.replace(/_/g, ' ')}</small>
-                    </button>
-                  ))}
-                  {!filteredCouples.length && <p className="couple-state">{coupleSearch ? 'No hay parejas con ese nombre.' : 'No hay parejas registradas todavía. Puedes crear una.'}</p>}
+          </div>
+
+          {step === 1 && <>
+            <div className="create-title">
+              <span className="create-kicker"><Sparkles size={12} aria-hidden="true" /> FORJA TU JOKER</span>
+              <h1>Elige el <em>comodín</em> de la mesa</h1>
+              <p>Cada Joker cambia las reglas de la partida. Escoge el formato de la exclusiva: su color, su ilustración y su efecto viajarán con la carta.</p>
+            </div>
+            <div className="joker-pick-grid" role="radiogroup" aria-label="Tipo de mercado">
+              {MARKET_TYPES.map(({ value, tone, badge, name, title, desc, effect, Icon, Suit, rank, statLabel, statValue }) => {
+                const active = type === value
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    className={`joker-pick joker-pick--${tone} ${active ? 'is-active' : ''}`}
+                    onClick={() => {
+                      setType(value)
+                      if (value === 'DATE') setOptions(['2026-12-01', '2026-12-31'])
+                      else if (value === 'PERSON') setOptions(['Con su ex', 'Compañero/a'])
+                    }}
+                  >
+                    <span className="joker-pick-badge">{badge}</span>
+                    <span className="pick-corner pick-corner--tl"><b>{rank}</b><Suit size={13} aria-hidden="true" /></span>
+                    <span className="pick-corner pick-corner--br"><b>{rank}</b><Suit size={13} aria-hidden="true" /></span>
+                    <span className="joker-pick-name">{name}</span>
+                    <span className="joker-pick-icon"><Icon size={34} strokeWidth={2.1} aria-hidden="true" /></span>
+                    <strong>{title}</strong>
+                    <small>{desc}</small>
+                    <span className="joker-pick-effect"><b>EFECTO</b>{effect}</span>
+                    <span className="joker-pick-stats"><span>{statLabel}</span><b>{statValue}</b></span>
+                    <span className="joker-pick-check"><Check size={11} aria-hidden="true" /> EN MANO</span>
+                  </button>
+                )
+              })}
+            </div>
+            <p className="ante-note"><Sparkles size={14} aria-hidden="true" /> Pista: los jokers legendarios pagan más, pero dependen del calendario. Elige con cabeza.</p>
+          </>}
+
+          {step === 2 && <>
+            <div className="create-title">
+              <span className="create-kicker"><Users size={12} aria-hidden="true" /> CIEGA GRANDE</span>
+              <h1>Dales cara a la <em>carta</em></h1>
+              <p>Cada exclusiva va sobre una pareja. Busca una existente o registra una nueva en la mesa.</p>
+            </div>
+            <div className="create-form">
+              <label className="arcade-field">
+                <span className="field-label"><Spade size={13} aria-hidden="true" /> Pregunta del mercado <i>OBLIGATORIO</i></span>
+                <input value={form.title} onChange={set('title')} placeholder="¿Romperán antes de fin de año?" />
+              </label>
+              <div className="mode-label">MODO DE PAREJA</div>
+              <div className="couple-mode-tabs" role="tablist" aria-label="Cómo elegir la pareja">
+                <button type="button" role="tab" aria-selected={coupleMode === 'existing'} className={coupleMode === 'existing' ? 'active' : ''} onClick={() => { setCoupleMode('existing'); setSelectedCouple(null); setError('') }}><Users size={14} aria-hidden="true" /> Pareja existente</button>
+                <button type="button" role="tab" aria-selected={coupleMode === 'new'} className={coupleMode === 'new' ? 'active' : ''} onClick={() => { setCoupleMode('new'); setSelectedCouple(null); setError('') }}><Plus size={14} aria-hidden="true" /> Nueva pareja</button>
+              </div>
+              {coupleMode === 'existing' ? <>
+                <label className="arcade-field arcade-field--search">
+                  <span className="field-label"><Spade size={13} aria-hidden="true" /> Buscar por nombre</span>
+                  <input value={coupleSearch} onChange={(event) => setCoupleSearch(event.target.value)} placeholder="Escribe el nombre de una persona" />
+                </label>
+                {couplesLoading ? <p className="couple-state">Barajando parejas...</p> : couplesError ? <div className="form-error" role="alert">{couplesError}<button type="button" onClick={() => setCouplesError('')}>Reintentar</button></div> : (
+                  <div className="couple-results">
+                    {filteredCouples.map((couple, index) => (
+                      <button type="button" key={couple.uuid} className={`couple-option ${selectedCouple?.uuid === couple.uuid ? 'selected' : ''}`} onClick={() => setSelectedCouple(couple)}>
+                        <span className="couple-rank">{String(index + 1).padStart(2, '0')}</span>
+                        <span className="couple-info">
+                          <span className="couple-names">
+                            {couple.members.map((member, memberIndex) => (
+                              <span key={member.uuid || member.id || memberIndex}>
+                                {memberIndex > 0 && <Heart size={11} fill="currentColor" aria-hidden="true" />}
+                                {member.fullName}
+                              </span>
+                            ))}
+                          </span>
+                          <small>{couple.status.replace(/_/g, ' ')}</small>
+                        </span>
+                        {selectedCouple?.uuid === couple.uuid && <Check size={16} aria-hidden="true" />}
+                      </button>
+                    ))}
+                    {!filteredCouples.length && <p className="couple-state">{coupleSearch ? 'No hay parejas con ese nombre.' : 'No hay parejas registradas todavía. Puedes crear una.'}</p>}
+                  </div>
+                )}
+              </> : (
+                <div className="person-fields">
+                  <label className="arcade-field">
+                    <span className="field-label"><Heart size={13} aria-hidden="true" /> Persona A</span>
+                    <input value={form.person_a} onChange={set('person_a')} placeholder="Nombre" />
+                  </label>
+                  <div aria-hidden="true"><Heart size={17} fill="currentColor" /></div>
+                  <label className="arcade-field">
+                    <span className="field-label"><Heart size={13} aria-hidden="true" /> Persona B</span>
+                    <input value={form.person_b} onChange={set('person_b')} placeholder="Nombre" />
+                  </label>
                 </div>
               )}
-            </> : (
-              <div className="person-fields">
-                <label>Persona A<input value={form.person_a} onChange={set('person_a')} placeholder="Nombre" /></label>
-                <div aria-hidden="true"><Heart size={17} fill="currentColor" /></div>
-                <label>Persona B<input value={form.person_b} onChange={set('person_b')} placeholder="Nombre" /></label>
+            </div>
+          </>}
+
+          {step === 3 && <>
+            <div className="create-title">
+              <span className="create-kicker"><Crown size={12} aria-hidden="true" /> CIEGA JEFE</span>
+              <h1>Sella la carta</h1>
+              <p>Coloca los últimos modificadores y clava la fecha de cierre. Lo que ves a la derecha es el Joker que saldrá a la mesa.</p>
+            </div>
+            <div className="round-summary">
+              <span className={`round-joker round-joker--${selectedType.tone}`}><SelectedTypeIcon size={14} aria-hidden="true" /> {selectedType.name}</span>
+              <span>{type === 'YES_NO' ? 'SÍ / NO' : `${options.length} modificadores`}</span>
+            </div>
+            <div className="forge-grid">
+              <div className="create-form forge-form">
+                {type !== 'YES_NO' && (
+                  <div className="dynamic-options option-hand">
+                    <header className="options-head">
+                      <span className="field-label"><Layers size={13} aria-hidden="true" /> Modificadores de la carta</span>
+                      <span className="options-count">{options.length} MODS</span>
+                    </header>
+                    <p className="options-hint">Cada modificador se reparte como una carta jugable. Añade los sospechosos del salseo.</p>
+                    {options.map((option, index) => {
+                      const SuitIcon = OPTION_SUITS[index % OPTION_SUITS.length]
+                      return (
+                        <div className="option-card" key={index}>
+                          <span className="option-rank">{String(index + 1).padStart(2, '0')}</span>
+                          <SuitIcon size={15} className="option-suit" aria-hidden="true" />
+                          <input value={option} onChange={(e) => setOptions(options.map((o, j) => (j === index ? e.target.value : o)))} aria-label={`Modificador ${index + 1}`} placeholder="Escribe un modificador..." />
+                          <button type="button" aria-label={`Eliminar modificador ${index + 1}`} disabled={options.length <= 2} onClick={() => setOptions(options.filter((_, j) => j !== index))}><Trash2 size={16} /></button>
+                        </div>
+                      )
+                    })}
+                    <button type="button" className="add-option" onClick={() => setOptions([...options, 'Nueva opción'])}><Plus size={16} /> Añadir modificador</button>
+                    {options.length < 2 && <p className="couple-state" style={{ color: '#B42318' }}>Se necesitan al menos 2 modificadores.</p>}
+                  </div>
+                )}
+                <label className="arcade-field arcade-field--date">
+                  <span className="field-label"><CalendarDays size={13} aria-hidden="true" /> Fecha y hora de cierre <i>OBLIGATORIO</i></span>
+                  <input type="datetime-local" value={form.closes_at} onChange={set('closes_at')} />
+                </label>
+                <div className="close-presets">
+                  <span>CIERRE RÁPIDO</span>
+                  <button type="button" onClick={() => setQuickClose(1)}>+1 hora</button>
+                  <button type="button" onClick={() => setQuickClose(24)}>+1 día</button>
+                  <button type="button" onClick={() => setQuickClose(168)}>+1 semana</button>
+                </div>
               </div>
+
+              <aside className="forge-preview" aria-label="Vista previa de la carta">
+                <span className="forge-preview-kicker">EN MANO · VISTA PREVIA</span>
+                <div className={`forge-card forge-card--${selectedType.tone}`}>
+                  <span className="forge-frame" aria-hidden="true" />
+                  <header className="forge-head">
+                    <span>{selectedType.title}</span>
+                    <i>{selectedType.rank}</i>
+                  </header>
+                  <span className="forge-art" aria-hidden="true"><SelectedTypeIcon size={46} strokeWidth={1.5} /></span>
+                  <div className="forge-duo">
+                    {forgedNames.length ? forgedNames.slice(0, 2).map((name, index) => (
+                      <span className="forge-face" key={`${name}-${index}`}>{initials(name)}</span>
+                    )) : (
+                      <>
+                        <span className="forge-face">?</span>
+                        <span className="forge-face">?</span>
+                      </>
+                    )}
+                  </div>
+                  <h3 className="forge-title">{form.title.trim() || 'Tu pregunta aparecerá aquí'}</h3>
+                  <ul className="forge-mods">
+                    {forgedOptions.map((option, index) => (
+                      <li key={`${option}-${index}`}>
+                        <span>{option}</span>
+                        <b>{Math.round(100 / Math.max(forgedOptions.length, 1))}%</b>
+                      </li>
+                    ))}
+                  </ul>
+                  <footer className="forge-foot">
+                    <span>BOUNTY <b>0</b></span>
+                    <span>CIERRA <b>{forgedClose}</b></span>
+                  </footer>
+                </div>
+                <p className="forge-note"><Sparkles size={13} aria-hidden="true" /> El Joker sale a la mesa en cuanto pulses Activar.</p>
+              </aside>
+            </div>
+          </>}
+
+          {error && <div className="form-error" role="alert">{error}</div>}
+
+          <div className={`create-actions ${step === 3 ? 'is-final' : ''}`}>
+            {step > 1 ? (
+              <button type="button" className="back-button" onClick={() => setStep(step - 1)}><ArrowLeft size={15} /> Atrás</button>
+            ) : (
+              <span className="action-note"><Diamond size={12} aria-hidden="true" /> 3 ciegas · 1 Joker</span>
             )}
+            <button type="button" className={`next-button ${step === 3 ? 'publish-button' : ''}`} disabled={submitting} onClick={() => (step < 3 ? goNext() : submit())}>
+              {submitting ? (
+                <><Sparkles size={16} /> Forjando Joker...</>
+              ) : step < 3 ? (
+                <>Siguiente ciega <ArrowRight size={18} /></>
+              ) : (
+                <><Zap size={18} /> Activar Joker</>
+              )}
+            </button>
           </div>
-        </>}
-        {step === 3 && <>
-          <div className="create-title"><h1>Últimos detalles</h1><p>Configura las opciones y la hora de cierre de la mesa.</p></div>
-          <div className="create-form">
-            {type !== 'YES_NO' && <div className="dynamic-options"><label>Opciones</label>{options.map((option, i) => <div key={i}><input value={option} onChange={(e) => setOptions(options.map((o, j) => (j === i ? e.target.value : o)))} /><button type="button" aria-label={`Eliminar opción ${i + 1}`} disabled={options.length <= 2} onClick={() => setOptions(options.filter((_, j) => j !== i))}><Trash2 size={16} /></button></div>)}<button type="button" className="add-option" onClick={() => setOptions([...options, 'Nueva opción'])}><Plus size={16} /> Añadir opción</button>{options.length < 2 && <p className="couple-state" style={{color:'#FF9A9A'}}>Se necesitan al menos 2 opciones.</p>}</div>}
-            <label>Fecha y hora de cierre<input type="datetime-local" value={form.closes_at} onChange={set('closes_at')} /></label>
-          </div>
-        </>}
-        {error && <div className="form-error" role="alert">{error}</div>}
-        <div className="create-actions">
-          {step > 1 && <button type="button" className="back-button" onClick={() => setStep(step - 1)}>Atrás</button>}
-          <button type="button" className="next-button" disabled={submitting} onClick={() => (step < 3 ? goNext() : submit())}>{submitting ? 'Publicando...' : step < 3 ? 'Continuar' : 'Publicar mercado'}<ArrowRight size={18} /></button>
         </div>
       </div>
     </div>
