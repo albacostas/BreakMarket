@@ -66,6 +66,15 @@ public class ImageService {
             throw new InvalidImageConfirmationException("Invalid image key");
         }
 
+        var existingImage = repository.findByIdAndEvidence_Uuid(imageId, evidenceID);
+        if (existingImage.isPresent()) {
+            EvidenceImage image = existingImage.get();
+            if (!key.equals(image.getS3Key()) || !contentType.equals(image.getContentType())) {
+                throw new InvalidImageConfirmationException("Image ID is already associated with a different upload");
+            }
+            return toDto(image);
+        }
+
         HeadObjectResponse object = s3Client.headObject(
                 HeadObjectRequest.builder()
                         .bucket(bucket)

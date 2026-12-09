@@ -9,7 +9,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface EvidenceImageRepository extends JpaRepository<EvidenceImage, UUID> {
-    List<EvidenceImage> findByIdAndEvidence_Uuid(UUID id, UUID evidenceUuid);
+    Optional<EvidenceImage> findByIdAndEvidence_Uuid(UUID id, UUID evidenceUuid);
 
     Optional<EvidenceImage> findByIdAndEvidence(UUID id, Evidence evidence);
 

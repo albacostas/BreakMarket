@@ -296,7 +296,6 @@ public class EvidenceController {
                 request.key(),
                 request.filename(),
                 request.contentType()
-
         );
 
         // Crear el objeto EntityModel
