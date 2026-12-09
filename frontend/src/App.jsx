@@ -30,6 +30,7 @@ export default function App() {
       <BottomNav />
       <BetSlip />
       <NotificationPoller />
+      <div className="crt-overlay" aria-hidden="true" />
     </div>
   )
 }

@@ -109,7 +109,7 @@ export default function CreateMarket() {
       </div>
       <div className="create-card glass">
         {step === 1 && <>
-          <div className="create-title"><h1>Abre una nueva mesa</h1><p>Elige el formato del mercado y prepara la jugada.</p></div>
+          <div className="create-title"><h1>Publica una exclusiva</h1><p>Elige el formato del bombazo y prepara la portada.</p></div>
           <div className="type-grid">
             {[['YES_NO', 'Sí / No', 'Dos resultados posibles', '⚖️'], ['PERSON', 'Por persona', 'Elige entre varias personas', '🐍'], ['DATE', 'Por fecha', 'Elige entre varias fechas', '⏳']].map(([value, title, desc, icon]) => (
               <button key={value} type="button" className={type === value ? 'active' : ''} onClick={() => { setType(value); if (value === 'DATE') setOptions(['2026-12-01', '2026-12-31']); else if (value === 'PERSON') setOptions(['Con su ex', 'Compañero/a']) }}>
@@ -119,7 +119,7 @@ export default function CreateMarket() {
           </div>
         </>}
         {step === 2 && <>
-          <div className="create-title"><h1>Elige la pareja</h1><p>Cada apuesta se crea sobre una pareja. Busca una existente o registra una nueva.</p></div>
+          <div className="create-title"><h1>Elige a los protagonistas</h1><p>Cada exclusiva va sobre una pareja. Busca una existente o registra una nueva.</p></div>
           <div className="create-form">
             <label>Título / Pregunta<input value={form.title} onChange={set('title')} placeholder="¿Romperán antes de fin de año?" /></label>
             <div className="couple-mode-tabs" role="tablist" aria-label="Cómo elegir la pareja">
@@ -149,9 +149,9 @@ export default function CreateMarket() {
           </div>
         </>}
         {step === 3 && <>
-          <div className="create-title"><h1>Últimos detalles</h1><p>Configura las opciones y la hora de cierre de la mesa.</p></div>
+          <div className="create-title"><h1>Últimos retoques</h1><p>Configura las opciones y la hora de cierre de la exclusiva.</p></div>
           <div className="create-form">
-            {type !== 'YES_NO' && <div className="dynamic-options"><label>Opciones</label>{options.map((option, i) => <div key={i}><input value={option} onChange={(e) => setOptions(options.map((o, j) => (j === i ? e.target.value : o)))} /><button type="button" aria-label={`Eliminar opción ${i + 1}`} disabled={options.length <= 2} onClick={() => setOptions(options.filter((_, j) => j !== i))}><Trash2 size={16} /></button></div>)}<button type="button" className="add-option" onClick={() => setOptions([...options, 'Nueva opción'])}><Plus size={16} /> Añadir opción</button>{options.length < 2 && <p className="couple-state" style={{color:'#FF9A9A'}}>Se necesitan al menos 2 opciones.</p>}</div>}
+            {type !== 'YES_NO' && <div className="dynamic-options"><label>Opciones</label>{options.map((option, i) => <div key={i}><input value={option} onChange={(e) => setOptions(options.map((o, j) => (j === i ? e.target.value : o)))} /><button type="button" aria-label={`Eliminar opción ${i + 1}`} disabled={options.length <= 2} onClick={() => setOptions(options.filter((_, j) => j !== i))}><Trash2 size={16} /></button></div>)}<button type="button" className="add-option" onClick={() => setOptions([...options, 'Nueva opción'])}><Plus size={16} /> Añadir opción</button>{options.length < 2 && <p className="couple-state" style={{color:'#B42318'}}>Se necesitan al menos 2 opciones.</p>}</div>}
             <label>Fecha y hora de cierre<input type="datetime-local" value={form.closes_at} onChange={set('closes_at')} /></label>
           </div>
         </>}

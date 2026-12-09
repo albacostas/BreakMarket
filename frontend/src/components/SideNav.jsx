@@ -3,9 +3,9 @@ import { Flame, PlusCircle, WalletCards, Trophy, LogIn, ClipboardCheck } from 'l
 import { useAuth } from '../context/AuthContext.jsx'
 
 const items = [
-  { to: '/', label: 'El Salseo', icon: Flame },
-  { to: '/create', label: 'Crear Mesa', icon: PlusCircle },
-  { to: '/portfolio', label: 'Cartera', icon: WalletCards },
+  { to: '/', label: 'Portada', icon: Flame },
+  { to: '/create', label: 'Publicar', icon: PlusCircle },
+  { to: '/portfolio', label: 'Apuestas', icon: WalletCards },
   { to: '/leaderboard', label: 'Ranking', icon: Trophy },
 ]
 
@@ -20,7 +20,7 @@ export function DesktopNav() {
       ))}
       {user?.role === 'ADMIN' && <NavLink to="/evidence-review" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}><ClipboardCheck size={20} /><span>Revisar pruebas</span></NavLink>}
       <NavLink to="/auth" className="nav-profile">
-        <LogIn size={18} /> Acceso VIP
+        <LogIn size={18} /> Entrar al club
       </NavLink>
     </aside>
   )

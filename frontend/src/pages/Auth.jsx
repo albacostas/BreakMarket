@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Spade, ArrowRight, LogOut, UserPlus } from 'lucide-react'
+import { HeartCrack, ArrowRight, LogOut, UserPlus } from 'lucide-react'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useLocation } from 'react-router-dom'
 
@@ -30,9 +30,9 @@ export default function Auth() {
   return (
     <div className="auth-page">
       <section className="auth-card casino-panel">
-        <div className="auth-logo"><Spade size={28} fill="currentColor" /></div>
-        <h1 className="gold-text">{isAuthenticated ? (user ? 'Sesión activa' : 'Cuenta conectada') : 'Acceso VIP'}</h1>
-        <p>{user ? `Bienvenido, ${user.username}.` : isAuthenticated ? 'Tu cuenta de OAuth está conectada.' : 'Entra a la sala, apuesta fichas y sigue el salseo en directo.'}</p>
+        <div className="auth-logo"><HeartCrack size={30} /></div>
+        <h1 className="gold-text">{isAuthenticated ? (user ? 'Sesión activa' : 'Cuenta conectada') : 'Entra en la sala'}</h1>
+        <p>{user ? `Bienvenido, ${user.username}.` : isAuthenticated ? 'Tu cuenta de OAuth está conectada.' : 'Mete una ficha en la Sala del Salseo, apuesta tus Karma Coins y entérate de todo antes que nadie.'}</p>
         {oauthError && <div className="form-error" role="alert">No pudimos completar el acceso con tu proveedor. Inténtalo de nuevo.</div>}
         {isAuthenticated && sessionError && <div className="form-error" role="alert">{sessionError}</div>}
         {actionError && <div className="form-error" role="alert">{actionError}</div>}
@@ -48,7 +48,7 @@ export default function Auth() {
             </button>
           </>
         )}
-        <small>El acceso se gestiona de forma segura con nuestro proveedor de identidad.</small>
+        <small>Acceso seguro con tu proveedor de identidad. Solo para cotillas de confianza.</small>
       </section>
     </div>
   )

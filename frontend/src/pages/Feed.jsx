@@ -4,7 +4,7 @@ import MarketCard from '../components/MarketCard.jsx'
 import { marketService } from '../services/api.js'
 
 const filters = [
-  ['ALL', 'Todos'], ['YES_NO', 'Sí / No'], ['PERSON', 'Por persona'], ['DATE', 'Por fecha'],
+  ['ALL', 'Todo el salseo'], ['YES_NO', 'Sí o no'], ['PERSON', 'Por persona'], ['DATE', 'Por fecha'],
 ]
 
 export default function Feed() {
@@ -42,8 +42,25 @@ export default function Feed() {
 
   return (
     <div className="feed-page">
+      <section className="feed-masthead" aria-labelledby="feed-title">
+        <div className="masthead-kicker"><span>Nº 069 · Arcade edition</span><span>Sala del Salseo · Las Vegas del corazón</span><span>CRÉDITOS ∞</span></div>
+        <h1 id="feed-title">El salseo <em>en juego</em></h1>
+        <p>Corazones en la cuerda floja, terceros en discordia y rupturas que se huelen a kilómetros. Mete una ficha, elige tu jugada y deja que el drama reparta las cartas.</p>
+        <div className="masthead-ticker" aria-hidden="true">
+          <div className="masthead-ticker-track">
+            <span>¡Bomba! · ¿Ruptura a la vista?</span>
+            <span>Exclusiva · El tercero tiene nombre</span>
+            <span>Última hora · Karma Coins calientes en la mesa</span>
+            <span>Jackpot · El salseo paga x5 esta noche</span>
+            <span>¡Bomba! · ¿Ruptura a la vista?</span>
+            <span>Exclusiva · El tercero tiene nombre</span>
+            <span>Última hora · Karma Coins calientes en la mesa</span>
+            <span>Jackpot · El salseo paga x5 esta noche</span>
+          </div>
+        </div>
+      </section>
       <section className="flames-section" aria-labelledby="hot-markets">
-        <div className="section-heading"><div><Flame size={22} fill="currentColor" /><h2 id="hot-markets">Mesas en llamas</h2></div><button type="button" onClick={() => setFilter('ALL')}>Ver todos <ChevronRight size={16} /></button></div>
+        <div className="section-heading"><div><Flame size={22} fill="currentColor" /><h2 id="hot-markets">Jackpot de salseo</h2></div><button type="button" onClick={() => setFilter('ALL')}>Ver todo <ChevronRight size={16} /></button></div>
         <div className="flames-row">
           {markets.filter((m) => m.trending).slice(0, 3).map((m) => <MarketCard key={m.id} market={m} featured />)}
         </div>

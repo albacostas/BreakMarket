@@ -9,17 +9,20 @@ export default function Leaderboard() {
     userService.leaderboard().then(setUsers).catch(() => setError('No se pudo cargar el ranking porque la API no está disponible.'))
   }, [])
   const podium = [users[1], users[0], users[2]].filter(Boolean)
+  const podiumTitles = { 1: 'EL ORÁCULO DEL SALSEO', 2: 'SALSERO DE ÉLITE', 3: 'PROMESA DEL CHISME' }
 
   return (
     <div className="leaderboard-page">
-      <div className="leaderboard-heading"><div><span>CLUB BREAKMARKET</span><h1>Salón de la fama</h1></div><button type="button">Esta semana</button></div>
+      <div className="leaderboard-heading"><div><span>TABLA DE CAMPEONES</span><h1>Los reyes del salseo</h1></div><button type="button">Esta semana</button></div>
       <section className="podium" aria-label="Podio de usuarios">
         {podium.map((user, index) => {
           const place = index === 0 ? 2 : index === 1 ? 1 : 3
           return (
             <article key={user.rank} className={`podium-user place-${place}`}>
+              {place === 1 && <span className="podium-foil" aria-hidden="true" />}
               <div className="podium-crown">{place === 1 && <Crown size={27} fill="currentColor" />}<span>{place}</span></div>
               <img src={user.avatar} alt={user.username} />
+              <p className="podium-title">{podiumTitles[place]}</p>
               <h3>{user.username}</h3>
               <strong>{user.balance.toLocaleString('es-ES')} 💔</strong>
               <small>{user.roi} ROI</small>

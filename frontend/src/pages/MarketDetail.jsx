@@ -249,48 +249,50 @@ export default function MarketDetail() {
 
       <div className="detail-grid">
         <section className="chart-card glass" aria-labelledby="chart-title">
-          <div className="section-heading"><div><TrendingUp size={18} /><h2 id="chart-title">Cotización</h2></div><span className="chart-caption">Historial de cuotas por tickets</span></div>
+          <div className="section-heading"><div><TrendingUp size={18} /><h2 id="chart-title">Cotización en directo</h2></div><span className="chart-caption">Monitor de cuotas · tickets</span></div>
           {activityLoading ? <p className="couple-state">Cargando historial de cotización...</p> : activityError ? (
             <p className="form-error" role="alert">{activityError}</p>
           ) : rateHistory.length ? (
             <div className="chart-wrap">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={rateHistory} margin={{ top: 12, right: 14, bottom: 4, left: 8 }}>
-                  <CartesianGrid stroke="rgba(212,175,55,.14)" strokeDasharray="3 3" />
+                  <CartesianGrid stroke="#1e293b" strokeDasharray="2 6" strokeOpacity={0.8} />
                   <XAxis
                     type="number"
                     dataKey="timestamp"
                     domain={chartDomain}
                     tickFormatter={chartTime}
-                    tick={{ fill: '#C7B284', fontSize: 10 }}
+                    tick={{ fill: '#94a3b8', fontSize: 10, fontFamily: "'JetBrains Mono', monospace" }}
                     axisLine={false}
                     tickLine={false}
                   />
                   <YAxis
                     domain={['auto', 'auto']}
                     tickFormatter={(value) => `x${Number(value).toFixed(2)}`}
-                    tick={{ fill: '#C7B284', fontSize: 10 }}
+                    tick={{ fill: '#94a3b8', fontSize: 10, fontFamily: "'JetBrains Mono', monospace" }}
                     axisLine={false}
                     tickLine={false}
-                    width={58}
+                    width={54}
                   />
                   <Tooltip
                     labelFormatter={chartTime}
                     formatter={(value, name) => [`x${Number(value).toFixed(2)}`, name]}
-                    contentStyle={{ background: '#140307', border: '1px solid rgba(212,175,55,.45)', borderRadius: 12, color: '#FAF6EE' }}
-                    labelStyle={{ color: '#C7B284' }}
+                    contentStyle={{ background: '#080f1f', border: '2px solid #f59e0b', borderRadius: 3, color: '#e2e8f0', fontFamily: "'JetBrains Mono', monospace", fontSize: 11, boxShadow: '4px 4px 0 #000' }}
+                    labelStyle={{ color: '#f59e0b', fontFamily: "'JetBrains Mono', monospace", fontSize: 10 }}
+                    itemStyle={{ color: '#e2e8f0' }}
+                    cursor={{ stroke: '#3b82f6', strokeWidth: 1, strokeDasharray: '3 3' }}
                   />
-                  <Legend wrapperStyle={{ color: '#C7B284', fontSize: 11 }} />
+                  <Legend wrapperStyle={{ color: '#94a3b8', fontSize: 10, fontFamily: "'JetBrains Mono', monospace" }} />
                   {market.options.map((option, index) => (
                     <Line
                       key={option.id}
                       type="monotone"
                       dataKey={option.id}
                       name={option.label}
-                      stroke={['#FF476C', '#F6E27F', '#64D69A', '#8DA7FF', '#D98CFF'][index % 5]}
+                      stroke={['#3b82f6', '#ff4d4d', '#f59e0b', '#34d399', '#a855f7'][index % 5]}
                       strokeWidth={2.5}
-                      dot={{ r: 3 }}
-                      activeDot={{ r: 5 }}
+                      dot={{ r: 3, strokeWidth: 0 }}
+                      activeDot={{ r: 6, stroke: '#fff', strokeWidth: 2 }}
                       connectNulls
                       isAnimationActive={false}
                     />
@@ -302,7 +304,7 @@ export default function MarketDetail() {
         </section>
 
         <section className="options-card glass" aria-labelledby="options-title">
-          <div className="section-heading"><h2 id="options-title">Opciones</h2></div>
+          <div className="section-heading"><h2 id="options-title">Naipes del caso</h2></div>
           {market.options.map((option) => (
             <button key={option.id} className="option-row" onClick={() => openSlip(market, option)}>
               {option.avatar && <img src={option.avatar} alt="" />}
@@ -314,7 +316,7 @@ export default function MarketDetail() {
       </div>
 
       <section className="social-card glass" aria-labelledby="orders-title">
-        <div className="section-heading"><div><Target size={18} /><h2 id="orders-title">Pedidos programados</h2></div><span className="chart-caption">Compras automáticas al alcanzar tu cuota límite</span></div>
+        <div className="section-heading"><div><Target size={18} /><h2 id="orders-title">Pedidos programados</h2></div><span className="chart-caption">Cartas tarot · compra automática al alcanzar tu cuota límite</span></div>
         <p className="evidence-intro">Un pedido no compra todavía: se ejecuta solo cuando la cuota de la opción supere o baje de tu límite. Mientras siga pendiente puedes cancelarlo sin coste.</p>
         {user?.id ? (
           <form className="order-form" onSubmit={submitOrder}>
@@ -376,7 +378,7 @@ export default function MarketDetail() {
       </section>
 
       <section className="social-card glass" aria-labelledby="evidence-title">
-        <div className="section-heading"><div><h2 id="evidence-title">Pruebas del mercado</h2></div></div>
+        <div className="section-heading"><div><h2 id="evidence-title">Pruebas y revelaciones</h2></div></div>
         <p className="evidence-intro">Aporta información que ayude a verificar el resultado. Las pruebas quedan pendientes hasta que una persona revisora las evalúe.</p>
         <form className="evidence-form" onSubmit={submitComment}>
           <label htmlFor="evidence-comment">Añadir una prueba</label>
@@ -425,7 +427,7 @@ export default function MarketDetail() {
       </section>
 
       <section className="social-card glass" aria-labelledby="activity-title">
-        <div className="section-heading"><div><h2 id="activity-title">Actividad del mercado</h2></div></div>
+        <div className="section-heading"><div><h2 id="activity-title">El vaivén del salseo</h2></div></div>
         {activity.length ? <div className="activity-list">{activity.map((a) => {
           const optionLabel = market.options.find((option) => option.id === a.option)?.label || a.option
           return <article key={a.id}><div className="activity-avatar" aria-hidden="true">{a.user?.[0] || 'U'}</div><p><strong>{a.user}</strong> apostó <b>{a.amount} 💔</b> a <span>{optionLabel}</span> · x{a.rate.toFixed(2)}</p><small>{a.time}</small></article>

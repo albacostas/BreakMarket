@@ -1,4 +1,4 @@
-import { Search, Bell, LogIn, LogOut, Spade, UserRound, CheckCheck, Trash2 } from 'lucide-react'
+import { Search, Bell, LogIn, LogOut, HeartCrack, UserRound, CheckCheck, Trash2 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useNotifications } from '../context/NotificationContext.jsx'
 import { Link } from 'react-router-dom'
@@ -60,15 +60,15 @@ export default function Header({ search, onSearch }) {
   return (
     <header className="app-header">
       <Link to="/" className="brand" aria-label="Ir al inicio de BreakMarket">
-        <span className="brand-mark"><Spade size={20} fill="currentColor" /></span>
+        <span className="brand-mark"><HeartCrack size={21} /></span>
         <span className="brand-copy">
           <strong className="gold-text">BreakMarket</strong>
-          <small>Las Vegas · Sala del Salseo</small>
+          <small>Sala del salseo · Las Vegas del corazón</small>
         </span>
       </Link>
       <label className="search-box" aria-label="Buscar mercados">
         <Search size={17} />
-        <input value={localSearch} onChange={(e) => updateSearch(e.target.value)} placeholder="Buscar salseo, parejas o rumores..." />
+        <input value={localSearch} onChange={(e) => updateSearch(e.target.value)} placeholder="Busca parejas, terceros o exclusivas..." />
       </label>
       <div className="header-actions">
         <div className="notif-wrap" ref={notifRef}>
@@ -101,8 +101,13 @@ export default function Header({ search, onSearch }) {
             </div>
           )}
         </div>
-        <Link to="/portfolio" className="balance-badge" aria-label="Ver cartera y saldo">
-          <span>Créditos VIP</span>
+        {isAuthenticated && user?.role && (
+          <span className={`hud-role ${user.role === 'ADMIN' ? 'is-admin' : ''}`} title={`Rol: ${user.role}`}>
+            {user.role === 'ADMIN' ? 'ADMIN' : 'JUGADOR'}
+          </span>
+        )}
+        <Link to="/portfolio" className="balance-badge" aria-label="Ver cartera y Karma Coins">
+          <span>Karma Coins</span>
           <strong>{(user?.balance ?? 0).toLocaleString('es-ES')} <b>💔</b></strong>
         </Link>
         <Link

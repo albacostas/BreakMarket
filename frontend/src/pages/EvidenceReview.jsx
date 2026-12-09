@@ -56,7 +56,7 @@ export default function EvidenceReview() {
   return (
     <div className="evidence-review-page">
       <header className="review-heading">
-        <div><span>Moderación</span><h1>Revisar pruebas</h1><p>Valida o rechaza las pruebas enviadas a los mercados.</p></div>
+        <div><span>Sección de investigación</span><h1>Revisar pruebas</h1><p>Valida o rechaza las pruebas enviadas a los mercados.</p></div>
         <button type="button" className="review-refresh" onClick={loadEvidence} disabled={loadingEvidence}><RefreshCw size={17} /> Actualizar</button>
       </header>
       {error && <div className="form-error" role="alert">{error}</div>}
