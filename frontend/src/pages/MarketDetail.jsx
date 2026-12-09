@@ -256,20 +256,20 @@ export default function MarketDetail() {
             <div className="chart-wrap">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={rateHistory} margin={{ top: 12, right: 14, bottom: 4, left: 8 }}>
-                  <CartesianGrid stroke="#1e293b" strokeDasharray="2 6" strokeOpacity={0.8} />
+                  <CartesianGrid stroke="#1b2c47" strokeDasharray="2 6" strokeOpacity={0.9} />
                   <XAxis
                     type="number"
                     dataKey="timestamp"
                     domain={chartDomain}
                     tickFormatter={chartTime}
-                    tick={{ fill: '#94a3b8', fontSize: 10, fontFamily: "'JetBrains Mono', monospace" }}
+                    tick={{ fill: '#8fa6b3', fontSize: 13, fontFamily: "'VT323', monospace" }}
                     axisLine={false}
                     tickLine={false}
                   />
                   <YAxis
                     domain={['auto', 'auto']}
                     tickFormatter={(value) => `x${Number(value).toFixed(2)}`}
-                    tick={{ fill: '#94a3b8', fontSize: 10, fontFamily: "'JetBrains Mono', monospace" }}
+                    tick={{ fill: '#8fa6b3', fontSize: 13, fontFamily: "'VT323', monospace" }}
                     axisLine={false}
                     tickLine={false}
                     width={54}
@@ -277,19 +277,19 @@ export default function MarketDetail() {
                   <Tooltip
                     labelFormatter={chartTime}
                     formatter={(value, name) => [`x${Number(value).toFixed(2)}`, name]}
-                    contentStyle={{ background: '#080f1f', border: '2px solid #f59e0b', borderRadius: 3, color: '#e2e8f0', fontFamily: "'JetBrains Mono', monospace", fontSize: 11, boxShadow: '4px 4px 0 #000' }}
-                    labelStyle={{ color: '#f59e0b', fontFamily: "'JetBrains Mono', monospace", fontSize: 10 }}
-                    itemStyle={{ color: '#e2e8f0' }}
-                    cursor={{ stroke: '#3b82f6', strokeWidth: 1, strokeDasharray: '3 3' }}
+                    contentStyle={{ background: '#07101b', border: '3px solid #ff9800', borderRadius: 4, color: '#f4f1ea', fontFamily: "'VT323', monospace", fontSize: 15, boxShadow: '4px 4px 0 #000' }}
+                    labelStyle={{ color: '#ff9800', fontFamily: "'VT323', monospace", fontSize: 15 }}
+                    itemStyle={{ color: '#f4f1ea' }}
+                    cursor={{ stroke: '#009dff', strokeWidth: 1, strokeDasharray: '3 3' }}
                   />
-                  <Legend wrapperStyle={{ color: '#94a3b8', fontSize: 10, fontFamily: "'JetBrains Mono', monospace" }} />
+                  <Legend wrapperStyle={{ color: '#8fa6b3', fontSize: 14, fontFamily: "'VT323', monospace" }} />
                   {market.options.map((option, index) => (
                     <Line
                       key={option.id}
                       type="monotone"
                       dataKey={option.id}
                       name={option.label}
-                      stroke={['#3b82f6', '#ff4d4d', '#f59e0b', '#34d399', '#a855f7'][index % 5]}
+                      stroke={['#009dff', '#ff4d4d', '#ff9800', '#22c55e', '#ffcc4d'][index % 5]}
                       strokeWidth={2.5}
                       dot={{ r: 3, strokeWidth: 0 }}
                       activeDot={{ r: 6, stroke: '#fff', strokeWidth: 2 }}
@@ -316,7 +316,7 @@ export default function MarketDetail() {
       </div>
 
       <section className="social-card glass" aria-labelledby="orders-title">
-        <div className="section-heading"><div><Target size={18} /><h2 id="orders-title">Pedidos programados</h2></div><span className="chart-caption">Cartas tarot · compra automática al alcanzar tu cuota límite</span></div>
+        <div className="section-heading"><div><Target size={18} /><h2 id="orders-title">Pedidos programados</h2></div><span className="chart-caption">Pedidos automáticos · compra al alcanzar tu cuota límite</span></div>
         <p className="evidence-intro">Un pedido no compra todavía: se ejecuta solo cuando la cuota de la opción supere o baje de tu límite. Mientras siga pendiente puedes cancelarlo sin coste.</p>
         {user?.id ? (
           <form className="order-form" onSubmit={submitOrder}>

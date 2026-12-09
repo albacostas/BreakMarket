@@ -12,17 +12,19 @@ const items = [
 export function DesktopNav() {
   const { user } = useAuth()
   return (
-    <aside className="desktop-nav" aria-label="Navegación principal">
+    <nav className="desktop-nav" aria-label="Navegación principal">
+      <span className="nav-caption">Menú de mesa</span>
       {items.map(({ to, label, icon: Icon }) => (
         <NavLink key={to} to={to} className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-          <Icon size={20} /><span>{label}</span>
+          <Icon size={19} aria-hidden="true" /><span>{label}</span>
         </NavLink>
       ))}
-      {user?.role === 'ADMIN' && <NavLink to="/evidence-review" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}><ClipboardCheck size={20} /><span>Revisar pruebas</span></NavLink>}
-      <NavLink to="/auth" className="nav-profile">
-        <LogIn size={18} /> Entrar al club
-      </NavLink>
-    </aside>
+      {user?.role === 'ADMIN' && (
+        <NavLink to="/evidence-review" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+          <ClipboardCheck size={19} aria-hidden="true" /><span>Revisar pruebas</span>
+        </NavLink>
+      )}
+    </nav>
   )
 }
 
@@ -32,10 +34,19 @@ export function BottomNav() {
     <nav className={`bottom-nav ${user?.role === 'ADMIN' ? 'has-review-link' : ''}`} aria-label="Navegación móvil">
       {items.map(({ to, label, icon: Icon }) => (
         <NavLink key={to} to={to} className={({ isActive }) => `bottom-item ${isActive ? 'active' : ''}`}>
-          <Icon size={21} /><span>{label}</span>
+          <Icon size={22} aria-hidden="true" /><span>{label}</span>
         </NavLink>
       ))}
-      {user?.role === 'ADMIN' && <NavLink to="/evidence-review" className={({ isActive }) => `bottom-item ${isActive ? 'active' : ''}`}><ClipboardCheck size={21} /><span>Pruebas</span></NavLink>}
+      {user?.role === 'ADMIN' && (
+        <NavLink to="/evidence-review" className={({ isActive }) => `bottom-item ${isActive ? 'active' : ''}`}>
+          <ClipboardCheck size={22} aria-hidden="true" /><span>Pruebas</span>
+        </NavLink>
+      )}
+      {!user && (
+        <NavLink to="/auth" className={({ isActive }) => `bottom-item ${isActive ? 'active' : ''}`}>
+          <LogIn size={22} aria-hidden="true" /><span>Entrar</span>
+        </NavLink>
+      )}
     </nav>
   )
 }

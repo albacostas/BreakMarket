@@ -44,6 +44,44 @@ export default function NotificationPoller() {
         const tickets = await betService.portfolio('active', user.id)
         const resolved = await betService.portfolio('resolved', user.id)
         const allTickets = [...tickets, ...resolved]
+
+        // Check for newly resolved tickets (balance update)
+        const prevResolvedIds = new Set(prevState._resolvedTicketIds || [])
+        const currentResolvedIds = new Set(resolved.map((t) => t.id))
+        const newlyResolved = resolved.filter((t) => !prevResolvedIds.has(t.id))
+        if (newlyResolved.length > 0) {
+          for (const t of newlyResolved) {
+            const won = t.state === 'REDEEMED'
+            addNotification({
+              type: 'ticket_resolved',
+              title: won ? 'Apuesta ganada' : 'Apuesta resuelta',
+              message: won
+                ? `Tu apuesta en "${t.market}" ha ganado. Premio: ${t.potential} 💔.`
+                : `Tu apuesta en "${t.market}" se ha resuelto. Sin premio.`,
+            })
+          }
+          window.dispatchEvent(new CustomEvent('bm-balance-refresh'))
+          window.dispatchEvent(new CustomEvent('bm-portfolio-refresh'))
+        }
+
+        // Check for newly executed orders
+        const prevOrderIds = new Set(prevState._executedOrderIds || [])
+        const orders = await orderService.portfolio(user.id).catch(() => [])
+        const executedOrders = orders.filter((o) => o.status === 'COMPLETED')
+        const newlyExecuted = executedOrders.filter((o) => !prevOrderIds.has(o.id))
+        if (newlyExecuted.length > 0) {
+          for (const o of newlyExecuted) {
+            addNotification({
+              type: 'order_executed',
+              title: 'Pedido ejecutado',
+              message: `Tu pedido programado en "${o.market}" se ha ejecutado. ${o.quantity} posiciones compradas.`,
+            })
+          }
+          window.dispatchEvent(new CustomEvent('bm-balance-refresh'))
+          window.dispatchEvent(new CustomEvent('bm-portfolio-refresh'))
+          window.dispatchEvent(new CustomEvent('bm-market-resolved'))
+        }
+
         const marketIds = [...new Set(allTickets.map((t) => t.market).filter(Boolean))]
 
         // We need market UUIDs, not descriptions. Get them from bets list.
@@ -114,12 +152,16 @@ export default function NotificationPoller() {
                   options: market.options.map((o) => ({ id: o.id, odds: o.odds, probability: o.probability })),
                   evidenceCount: evidence.length,
                 }
+                newState._resolvedTicketIds = [...currentResolvedIds]
+                newState._executedOrderIds = [...new Set(executedOrders.map((o) => o.id))]
               } catch {
                 newState[marketId] = {
                   state: market.status,
                   options: market.options.map((o) => ({ id: o.id, odds: o.odds, probability: o.probability })),
                   evidenceCount: prev?.evidenceCount || 0,
                 }
+                newState._resolvedTicketIds = [...currentResolvedIds]
+                newState._executedOrderIds = [...new Set(executedOrders.map((o) => o.id))]
               }
             } else {
               // First poll, just store state
@@ -130,12 +172,16 @@ export default function NotificationPoller() {
                   options: market.options.map((o) => ({ id: o.id, odds: o.odds, probability: o.probability })),
                   evidenceCount: evidence.length,
                 }
+                newState._resolvedTicketIds = [...currentResolvedIds]
+                newState._executedOrderIds = [...new Set(executedOrders.map((o) => o.id))]
               } catch {
                 newState[marketId] = {
                   state: market.status,
                   options: market.options.map((o) => ({ id: o.id, odds: o.odds, probability: o.probability })),
                   evidenceCount: 0,
                 }
+                newState._resolvedTicketIds = [...currentResolvedIds]
+                newState._executedOrderIds = [...new Set(executedOrders.map((o) => o.id))]
               }
             }
           } catch {

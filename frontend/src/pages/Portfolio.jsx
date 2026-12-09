@@ -33,6 +33,22 @@ export default function Portfolio() {
       .finally(() => setOrdersLoading(false))
   }, [tab, user?.id])
 
+  // Refresh portfolio and balance when polling detects changes
+  useEffect(() => {
+    const refresh = () => {
+      betService.portfolio(tab, user?.id).then(setBets).catch(() => setBets([]))
+      if (tab === 'orders' && user?.id) {
+        orderService.portfolio(user.id).then(setOrders).catch(() => setOrders([]))
+      }
+    }
+    window.addEventListener('bm-portfolio-refresh', refresh)
+    window.addEventListener('bm-balance-refresh', refresh)
+    return () => {
+      window.removeEventListener('bm-portfolio-refresh', refresh)
+      window.removeEventListener('bm-balance-refresh', refresh)
+    }
+  }, [tab, user?.id])
+
   const cancelOrder = async (order) => {
     setCancelling(order.id)
     setOrdersError('')

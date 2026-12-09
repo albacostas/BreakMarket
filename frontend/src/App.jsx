@@ -1,6 +1,6 @@
 import { Route, Routes } from 'react-router-dom'
 import Header from './components/Header.jsx'
-import { DesktopNav, BottomNav } from './components/SideNav.jsx'
+import { BottomNav } from './components/SideNav.jsx'
 import BetSlip from './components/BetSlip.jsx'
 import NotificationPoller from './components/NotificationPoller.jsx'
 import Feed from './pages/Feed.jsx'
@@ -15,7 +15,6 @@ export default function App() {
   return (
     <div className="app-shell">
       <Header />
-      <DesktopNav />
       <main className="main-content" id="main-content">
         <Routes>
           <Route path="/" element={<Feed />} />
