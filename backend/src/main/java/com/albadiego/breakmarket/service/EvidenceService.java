@@ -1,7 +1,10 @@
 package com.albadiego.breakmarket.service;
 
+import com.albadiego.breakmarket.dto.BetDto;
+import com.albadiego.breakmarket.dto.BetOptionDto;
 import com.albadiego.breakmarket.dto.CreateEvidenceDto;
 import com.albadiego.breakmarket.dto.EvidenceDto;
+import com.albadiego.breakmarket.events.BetUpdateEvent;
 import com.albadiego.breakmarket.exceptions.*;
 import com.albadiego.breakmarket.model.*;
 import com.albadiego.breakmarket.repository.*;
@@ -238,6 +241,14 @@ public class EvidenceService {
                     }
                 }
             }
+
+            // Emitir un evento de resolución de la apuesta
+            eventPublisher.publishEvent(new BetUpdateEvent(
+                    BetDto.from(bet),
+                    options.stream().map(BetOptionDto::from).toList(),
+                    BetUpdateType.RESOLVED,
+                    bet.getBetTickets().stream().map(it -> it.getUser().getUuid()).toList()
+            ));
         }
 
         Evidence savedEvidence = evidenceRepository.save(evidence);

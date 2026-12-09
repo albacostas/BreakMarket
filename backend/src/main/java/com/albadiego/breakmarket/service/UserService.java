@@ -150,4 +150,8 @@ public class UserService {
         // Actualizar el valor del usuario en la BD
         return UserDto.from(userRepository.save(user));
     }
+
+    public User getUserFromSub(String sub) throws UserSubNotFoundException {
+        return userRepository.findBySub(sub).orElseThrow(() -> new UserSubNotFoundException(sub));
+    }
 }

@@ -1,8 +1,12 @@
 package com.albadiego.breakmarket.service;
 
+import com.albadiego.breakmarket.dto.BetDto;
+import com.albadiego.breakmarket.dto.BetOptionDto;
 import com.albadiego.breakmarket.dto.BetTicketDto;
 import com.albadiego.breakmarket.dto.CreateBetTicketDto;
+import com.albadiego.breakmarket.events.BetClosedEvent;
 import com.albadiego.breakmarket.events.BetRateUpdatedEvent;
+import com.albadiego.breakmarket.events.BetUpdateEvent;
 import com.albadiego.breakmarket.exceptions.*;
 import com.albadiego.breakmarket.model.Bet;
 import com.albadiego.breakmarket.model.BetOption;
@@ -13,6 +17,7 @@ import com.albadiego.breakmarket.repository.BetOptionRepository;
 import com.albadiego.breakmarket.repository.BetTicketRepository;
 import com.albadiego.breakmarket.repository.UserRepository;
 import com.albadiego.breakmarket.utils.enums.BetState;
+import com.albadiego.breakmarket.utils.enums.BetUpdateType;
 import com.albadiego.breakmarket.utils.enums.TicketState;
 import com.albadiego.breakmarket.utils.specifications.BetSpecification;
 import com.albadiego.breakmarket.utils.specifications.TicketSpecification;
@@ -172,6 +177,14 @@ public class BetTicketService {
                 savedBet.getUuid(),
                 savedBet.getBetOptions(),
                 Instant.now()
+        ));
+
+        // Emitir el evento de notificación a los usuarios
+        eventPublisher.publishEvent(new BetUpdateEvent(
+                BetDto.from(bet),
+                bet.getBetOptions().stream().map(BetOptionDto::from).toList(),
+                BetUpdateType.NEW_TICKET,
+                bet.getBetTickets().stream().map(it -> it.getUser().getUuid()).toList()
         ));
 
         // Devolver el ticket creado
