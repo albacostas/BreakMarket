@@ -3954,169 +3954,266 @@ h1, h2, h3 {
 .create-page--balatro .create-title h1 em { color: var(--mult-deep); font-style: normal; }
 .create-page--balatro .create-title p { max-width: 60ch; }
 
-/* --- Jokers seleccionables ---------------------------------------------- */
-.joker-pick-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; perspective: 900px; }
+/* --- Jokers seleccionables: naipes reales -------------------------------- */
+.joker-pick-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+
 .joker-pick {
-  --tone: #ff4d4d;
+  --tone: #c81e1e;
   --tone-soft: #fff0ed;
   --tone-ink: #3d0000;
+  --suit: #c81e1e;
   position: relative;
   isolation: isolate;
-  min-height: 252px;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 7px;
-  padding: 27px 14px 15px;
-  border: 3px solid #000;
-  border-radius: 9px;
-  background-color: #fffdf7;
-  background-image:
-    repeating-linear-gradient(90deg, rgba(16, 16, 20, .022) 0 1px, transparent 1px 4px),
-    radial-gradient(circle at 1px 1px, rgba(16, 16, 20, .05) 1px, transparent 1.6px);
-  background-size: auto, 7px 7px;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: none;
   color: var(--ink);
   text-align: center;
-  box-shadow: 5px 5px 0 #000;
-  transition: transform .16s cubic-bezier(.2, 1.2, .4, 1), box-shadow .16s ease, background-color .16s ease;
+  box-shadow: none;
+  transition: transform .18s cubic-bezier(.2, 1.2, .4, 1);
 }
-.joker-pick--red { --tone: #ff4d4d; --tone-soft: #fff0ed; --tone-ink: #3d0000; }
-.joker-pick--blue { --tone: #009dff; --tone-soft: #edf7ff; --tone-ink: #00131f; }
-.joker-pick--gold { --tone: #f0c000; --tone-soft: #fff9e2; --tone-ink: #2b2100; }
-.joker-pick::before {
-  content: "";
-  position: absolute;
-  inset: 6px;
-  z-index: -1;
-  border: 2px solid var(--tone);
-  border-radius: 5px;
-  opacity: .28;
-  pointer-events: none;
-}
-.joker-pick:hover {
-  transform: translateY(-6px) rotate(-1deg);
-  box-shadow: 8px 10px 0 #000;
-  background-color: var(--tone-soft);
-}
-.joker-pick.is-active {
-  background-color: var(--tone-soft);
-  transform: translateY(-4px) rotate(-.8deg);
-  box-shadow: 6px 6px 0 var(--tone), 3px 3px 0 #000, inset 0 -6px 0 rgba(0, 0, 0, .1);
-}
-.joker-pick.is-active::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 8px;
-  border-radius: 5px 5px 0 0;
-  background: var(--tone);
-}
-.joker-pick-badge {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-  z-index: 2;
-  padding: 2px 5px;
-  border: 2px solid #000;
-  border-radius: 2px;
-  background: var(--tone);
-  color: var(--tone-ink);
-  font-family: var(--font-pixel);
-  font-size: 4.5px;
-  line-height: 1.7;
-  letter-spacing: .01em;
-  transform: rotate(-2deg);
-  box-shadow: 1px 1px 0 #000;
-}
-.pick-corner {
-  position: absolute;
-  z-index: 1;
+.joker-pick--red { --tone: #c81e1e; --tone-soft: #fff0ed; --tone-ink: #3d0000; --suit: #c81e1e; }
+.joker-pick--blue { --tone: #006bb3; --tone-soft: #edf7ff; --tone-ink: #00131f; --suit: #101014; }
+.joker-pick--gold { --tone: #a8790b; --tone-soft: #fff9e2; --tone-ink: #2b2100; --suit: #c81e1e; }
+
+.pc-card {
+  position: relative;
+  width: 100%;
+  max-width: 232px;
+  margin: 0 auto;
+  aspect-ratio: 2.5 / 3.5;
   display: flex;
   flex-direction: column;
   align-items: center;
-  color: var(--tone);
-  font-family: var(--font-pixel);
-  font-size: 8px;
-  line-height: 1.25;
+  justify-content: flex-end;
+  padding: 34px 14px 15px;
+  border: 3px solid #0b0b10;
+  border-radius: 9px;
+  background-color: #fbf7ec;
+  background-image:
+    radial-gradient(circle at 1px 1px, rgba(16, 16, 20, .055) 1px, transparent 1.5px),
+    linear-gradient(150deg, rgba(255, 255, 255, .92), transparent 42% 70%, rgba(0, 0, 0, .07));
+  background-size: 8px 8px, auto;
+  color: var(--ink);
+  box-shadow: 0 0 0 2px var(--tone), 5px 5px 0 rgba(0, 0, 0, .55);
+  overflow: hidden;
 }
-.pick-corner b { font-weight: 400; }
-.pick-corner--tl { top: 30px; left: 9px; }
-.pick-corner--br { right: 9px; bottom: 9px; transform: rotate(180deg); }
-.joker-pick-icon {
-  flex: none;
-  width: 62px;
-  height: 62px;
-  margin-top: 12px;
+.pc-card::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  z-index: 0;
+  border: 1.5px solid var(--tone);
+  border-radius: 5px;
+  opacity: .55;
+  pointer-events: none;
+}
+.pc-card::after {
+  content: "";
+  position: absolute;
+  inset: 9px;
+  z-index: 0;
+  border-radius: 3px;
+  background: radial-gradient(ellipse at 50% 16%, rgba(255, 255, 255, .8), transparent 62%);
+  pointer-events: none;
+}
+.pc-suit-field {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  width: 100%;
   display: grid;
   place-items: center;
-  border: 3px solid #000;
-  border-radius: 8px;
-  background: #07101b;
-  color: var(--tone);
-  box-shadow: inset 0 0 22px rgba(0, 0, 0, .85), 3px 3px 0 #000;
-  transition: color .16s ease, box-shadow .16s ease;
+  margin: 4px 0 8px;
 }
-.joker-pick.is-active .joker-pick-icon { box-shadow: inset 0 0 22px rgba(0, 0, 0, .85), 3px 3px 0 #000, 0 0 0 3px var(--tone); }
+.pc-watermark {
+  position: absolute;
+  color: var(--suit);
+  opacity: .1;
+}
+.pc-medallion {
+  position: relative;
+  width: 94px;
+  height: 94px;
+  display: grid;
+  place-items: center;
+  border: 3px solid #0b0b10;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 32%, #fffdf7, var(--tone-soft));
+  color: var(--tone);
+  box-shadow: 0 0 0 3px var(--tone), 3px 4px 0 rgba(0, 0, 0, .32), inset 0 0 0 4px #fffdf7;
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+.pc-index {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  color: var(--suit);
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: .9;
+}
+.pc-index b { font-size: 23px; font-weight: 700; line-height: .9; }
+.pc-index svg { width: 15px; height: 15px; }
+.pc-index--tl { top: 8px; left: 9px; }
+.pc-index--br { right: 9px; bottom: 8px; transform: rotate(180deg); }
+
+.joker-pick-badge {
+  position: absolute;
+  top: 10px;
+  right: 8px;
+  z-index: 4;
+  padding: 2px 6px;
+  border: 2px solid #0b0b10;
+  border-radius: 2px;
+  background: var(--tone);
+  color: #fff;
+  font-family: var(--font-pixel);
+  font-size: 4.5px;
+  line-height: 1.8;
+  letter-spacing: .01em;
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, .55);
+  transform: rotate(4deg);
+  box-shadow: 2px 2px 0 #0b0b10;
+}
 .joker-pick-name {
+  position: relative;
+  z-index: 1;
+  padding: 3px 9px;
+  border: 2px solid #0b0b10;
+  border-radius: 3px;
+  background: #0b0b10;
+  color: var(--gold);
   font-family: var(--font-pixel);
   font-size: 5.5px;
   line-height: 1.8;
   letter-spacing: .02em;
   text-transform: uppercase;
-  color: var(--paper-muted);
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, .3);
 }
+.pc-tagline {
+  position: relative;
+  z-index: 1;
+  margin-top: 5px;
+  color: var(--paper-muted);
+  font-family: var(--font-pixel);
+  font-size: 4px;
+  line-height: 1.8;
+  letter-spacing: .08em;
+}
+
+.joker-pick-info {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 11px 11px;
+  border: 2px solid #0b0b10;
+  border-radius: 8px;
+  background:
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, .035) 0 2px, transparent 2px 8px),
+    linear-gradient(180deg, #1a2431, #0b1017);
+  color: var(--text);
+  text-align: left;
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, .5);
+  transition: border-color .16s ease;
+}
+.joker-pick-info-head { display: flex; align-items: center; justify-content: space-between; gap: 7px; }
 .joker-pick strong {
   font-family: var(--font-display);
-  font-size: 21px;
+  font-size: 17px;
   font-weight: 700;
-  line-height: 1;
+  line-height: 1.05;
   letter-spacing: .01em;
   text-transform: uppercase;
+  color: #fff;
+  text-shadow: 1px 1px 0 #000;
 }
 .joker-pick small {
-  min-height: 32px;
-  color: var(--paper-muted);
+  color: var(--text-dim);
   font-family: var(--font-ui);
-  font-size: 11.5px;
-  line-height: 1.4;
+  font-size: 11px;
+  line-height: 1.35;
+}
+.joker-pick-effect {
+  margin-top: 2px;
+  padding-top: 5px;
+  border-top: 1px dashed rgba(244, 241, 234, .22);
+  color: var(--gold);
+  font-family: var(--font-term);
+  font-size: 13.5px;
+  line-height: 1.1;
+  letter-spacing: .02em;
+}
+.joker-pick-effect b {
+  display: block;
+  margin-bottom: 1px;
+  color: var(--text-faint);
+  font-family: var(--font-pixel);
+  font-size: 4px;
+  font-weight: 400;
+  line-height: 1.8;
 }
 .joker-pick-stats {
-  margin-top: auto;
+  flex: none;
   display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 4px 10px;
-  border: 2px solid #000;
-  border-radius: 4px;
+  align-items: baseline;
+  gap: 5px;
+  padding: 3px 7px;
+  border: 2px solid #0b0b10;
+  border-radius: 3px;
   background: var(--tone);
-  color: var(--tone-ink);
-  box-shadow: 2px 2px 0 #000;
+  color: #fff;
+  box-shadow: 1px 1px 0 #0b0b10;
 }
-.joker-pick-stats span { font-family: var(--font-pixel); font-size: 4.5px; line-height: 1.8; }
-.joker-pick-stats b { font-family: var(--font-pixel); font-size: 8px; font-weight: 400; line-height: 1.6; }
+.joker-pick-stats span { font-family: var(--font-pixel); font-size: 4px; line-height: 1.8; }
+.joker-pick-stats b { font-family: var(--font-pixel); font-size: 7px; font-weight: 400; line-height: 1.6; }
+
 .joker-pick-check {
   position: absolute;
-  top: 8px;
-  right: 8px;
-  z-index: 2;
+  top: -11px;
+  left: 50%;
+  z-index: 5;
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  padding: 2px 5px;
-  border: 2px solid #000;
-  border-radius: 2px;
-  background: #000;
-  color: var(--tone);
+  padding: 3px 8px;
+  border: 2px solid #0b0b10;
+  border-radius: 3px;
+  background: var(--cash);
+  color: #00130a;
   font-family: var(--font-pixel);
   font-size: 4.5px;
   line-height: 1.7;
+  box-shadow: 2px 2px 0 #0b0b10;
   opacity: 0;
-  transform: translateY(-4px);
+  transform: translate(-50%, -8px) rotate(-2deg);
   transition: opacity .16s ease, transform .16s ease;
+  pointer-events: none;
 }
-.joker-pick.is-active .joker-pick-check { opacity: 1; transform: translateY(0); }
+.joker-pick.is-active .joker-pick-check { opacity: 1; transform: translate(-50%, 0) rotate(-2deg); }
+
+.joker-pick:hover { transform: translateY(-7px) rotate(-1deg); }
+.joker-pick:hover .pc-card { box-shadow: 0 0 0 2px var(--tone), 9px 11px 0 rgba(0, 0, 0, .55); }
+.joker-pick:hover .pc-medallion { transform: translateY(-2px) scale(1.03); }
+.joker-pick.is-active { transform: translateY(-6px) rotate(-.6deg); }
+.joker-pick.is-active .pc-card {
+  box-shadow: 0 0 0 3px var(--tone), 0 0 0 6px #ffd166, 8px 9px 0 rgba(0, 0, 0, .55);
+}
+.joker-pick.is-active .pc-card::before { opacity: .95; }
+.joker-pick.is-active .pc-medallion {
+  box-shadow: 0 0 0 3px var(--tone), 0 0 0 6px #ffd166, 3px 4px 0 rgba(0, 0, 0, .32), inset 0 0 0 4px #fffdf7;
+}
+.joker-pick.is-active .joker-pick-info { border-color: var(--tone); }
 .ante-note {
   display: flex;
   align-items: center;
@@ -4273,8 +4370,8 @@ h1, h2, h3 {
 .create-page--balatro .dynamic-options .option-card:focus-within { box-shadow: 3px 3px 0 var(--chip); }
 .option-rank {
   flex: none;
-  width: 30px;
-  height: 30px;
+  width: 34px;
+  height: 34px;
   display: grid;
   place-items: center;
   border: 2px solid #000;
@@ -4283,8 +4380,25 @@ h1, h2, h3 {
   color: var(--gold);
   font-family: var(--font-pixel);
   font-size: 5.5px;
+  line-height: 1;
 }
-.option-suit { flex: none; color: var(--mult-deep); }
+.option-rank b { display: block; }
+.option-rank svg { color: var(--gold); }
+.option-suit { display: none; }
+.option-enhancement {
+  flex: none;
+  padding: 2px 6px;
+  border: 2px solid #000;
+  border-radius: 4px;
+  background: var(--chip);
+  color: #000;
+  font-family: var(--font-pixel);
+  font-size: 5px;
+  font-weight: 700;
+  letter-spacing: .04em;
+}
+.option-card.is-red .option-enhancement { background: var(--mult); color: #fff; }
+.option-card.is-black .option-enhancement { background: var(--chip); color: #000; }
 .option-card input { flex: 1; margin-top: 0; min-height: 40px; }
 .create-page--balatro .dynamic-options .option-card > button {
   width: 42px;
@@ -4379,21 +4493,21 @@ h1, h2, h3 {
 .create-page--balatro .create-actions .publish-button {
   position: relative;
   overflow: hidden;
-  min-height: 68px;
-  min-width: 300px;
-  padding: 0 32px;
-  border: 3px solid #000;
-  border-bottom-width: 9px;
+  min-height: 88px;
+  min-width: 380px;
+  padding: 0 48px;
+  border: 4px solid #000;
+  border-bottom-width: 12px;
   border-radius: 8px;
   background: linear-gradient(180deg, #ffcc4d, var(--play) 46%, #e07a00);
   color: #000;
   font-family: var(--font-pixel);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 400;
   line-height: 1.6;
-  letter-spacing: .01em;
+  letter-spacing: .04em;
   text-transform: uppercase;
-  box-shadow: 5px 5px 0 #000, inset 0 3px 0 rgba(255, 255, 255, .5), inset 0 -5px 0 rgba(0, 0, 0, .22);
+  box-shadow: 6px 6px 0 #000, inset 0 3px 0 rgba(255, 255, 255, .5), inset 0 -5px 0 rgba(0, 0, 0, .22);
   animation: bm-publish-glow 2.8s ease-in-out infinite;
 }
 .create-page--balatro .create-actions .publish-button::after {
@@ -4441,31 +4555,17 @@ h1, h2, h3 {
 .joker-pick:nth-child(3) { animation-delay: .1s; }
 
 @media (max-width: 900px) {
-  .joker-pick-grid { grid-template-columns: 1fr; gap: 12px; }
-  .joker-pick {
-    min-height: 0;
-    display: grid;
-    grid-template-columns: 54px minmax(0, 1fr) auto;
-    grid-template-areas:
-      "icon name stats"
-      "icon title stats"
-      "icon desc stats";
-    align-items: center;
-    gap: 1px 11px;
-    padding: 13px 12px;
-    text-align: left;
-  }
-  .joker-pick-icon { grid-area: icon; width: 52px; height: 52px; margin: 0; }
-  .joker-pick-name { grid-area: name; }
-  .joker-pick strong { grid-area: title; font-size: 18px; }
-  .joker-pick small { grid-area: desc; min-height: 0; font-size: 11px; }
-  .joker-pick-stats { grid-area: stats; margin: 0; flex-direction: column; gap: 0; min-width: 54px; padding: 3px 5px; }
-  .pick-corner { display: none; }
-  .joker-pick-badge { top: 5px; right: 5px; left: auto; }
-  .joker-pick-check { top: auto; right: 5px; bottom: 5px; }
-  .joker-pick.is-active { transform: translateY(-2px); }
-  .create-page--balatro .action-note { display: none; }
+  .create-page--balatro .joker-pick-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .create-page--balatro .pc-card { max-width: 210px; }
   .create-page--balatro .create-actions .publish-button { min-width: 0; width: 100%; }
+  .create-page--balatro .action-note { display: none; }
+}
+
+@media (max-width: 720px) {
+  .create-page--balatro .joker-pick-grid { grid-template-columns: 1fr; gap: 20px; }
+  .create-page--balatro .joker-pick { max-width: 330px; margin-inline: auto; width: 100%; }
+  .create-page--balatro .pc-card { max-width: 250px; }
+  .create-page--balatro .joker-pick-info { max-width: 330px; }
 }
 
 @media (max-width: 620px) {
@@ -5046,169 +5146,6 @@ h1, h2, h3 {
   to { background-position: -40% 50%; }
 }
 
-/* ============================================================================
-   CREAR MERCADO · JOKERS SELECCIONABLES COMO CARTAS
-   ========================================================================== */
-.create-page--balatro .joker-pick-grid { gap: 16px; }
-.create-page--balatro .joker-pick {
-  --tone-frame: #e7b84b;
-  --tone-frame-hi: #ffe08a;
-  --tone-body: #991b1b;
-  --tone-ink: #fff3e4;
-  --tone-accent: #ffb3a0;
-  --tone-shadow: rgba(0, 0, 0, .48);
-  isolation: isolate;
-  min-height: 298px;
-  padding: 33px 14px 14px;
-  border: 4px solid var(--tone-frame);
-  border-radius: 8px;
-  background-color: var(--tone-body);
-  background-image:
-    radial-gradient(circle at 1px 1px, rgba(255, 255, 255, .09) 1px, transparent 1.6px),
-    linear-gradient(158deg, rgba(255, 255, 255, .13), transparent 40% 66%, rgba(0, 0, 0, .24));
-  background-size: 9px 9px, auto;
-  color: var(--tone-ink);
-  box-shadow: 0 0 0 2px #0b0b10, 6px 6px 0 #0b0b10;
-  overflow: hidden;
-  transition: transform .16s cubic-bezier(.2, 1.2, .4, 1), box-shadow .16s ease, filter .16s ease;
-}
-.create-page--balatro .joker-pick > * { position: relative; z-index: 1; }
-.create-page--balatro .joker-pick::before {
-  content: "";
-  position: absolute;
-  inset: 5px;
-  z-index: 0;
-  border: 2px dashed rgba(48, 30, 0, .45);
-  border-radius: 4px;
-  opacity: 1;
-  pointer-events: none;
-}
-.create-page--balatro .joker-pick--red {
-  --tone-frame: #e7b84b;
-  --tone-body: #991b1b;
-  --tone-ink: #fff3e4;
-  --tone-accent: #ffb3a0;
-  --tone-shadow: rgba(0, 0, 0, .48);
-}
-.create-page--balatro .joker-pick--blue {
-  --tone-frame: #e7b84b;
-  --tone-body: #009dff;
-  --tone-ink: #00131f;
-  --tone-accent: #004f80;
-  --tone-shadow: rgba(255, 255, 255, .5);
-}
-.create-page--balatro .joker-pick--gold {
-  --tone-frame: #c99c1c;
-  --tone-frame-hi: #ffe08a;
-  --tone-body: #f0c000;
-  --tone-ink: #2b2100;
-  --tone-accent: #6b5200;
-  --tone-shadow: rgba(255, 255, 255, .48);
-}
-.create-page--balatro .joker-pick:hover {
-  transform: translateY(-6px) rotate(-.8deg);
-  background-color: var(--tone-body);
-  box-shadow: 0 0 0 2px #0b0b10, 9px 11px 0 #0b0b10;
-  filter: brightness(1.04);
-}
-.create-page--balatro .joker-pick.is-active {
-  background-color: var(--tone-body);
-  transform: translateY(-5px) rotate(-.6deg);
-  box-shadow: 0 0 0 2px #0b0b10, 7px 8px 0 #0b0b10, 0 0 0 4px var(--tone-frame-hi);
-}
-.create-page--balatro .joker-pick.is-active::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 5px;
-  border-radius: 4px 4px 0 0;
-  background: var(--tone-frame-hi);
-}
-.create-page--balatro .joker-pick-badge {
-  z-index: 3;
-  padding: 2px 5px;
-  border: 2px solid #0b0b10;
-  border-radius: 2px;
-  background: var(--tone-frame);
-  color: #231a00;
-  text-shadow: none;
-  box-shadow: 1px 1px 0 #0b0b10;
-}
-.create-page--balatro .pick-corner {
-  z-index: 2;
-  color: var(--tone-ink);
-  opacity: .72;
-  text-shadow: 1px 1px 0 var(--tone-shadow);
-}
-.create-page--balatro .joker-pick-name {
-  padding: 2px 7px;
-  border: 1px solid rgba(0, 0, 0, .38);
-  border-radius: 2px;
-  background: rgba(8, 8, 13, .34);
-  color: var(--tone-frame-hi);
-  text-shadow: 1px 1px 0 rgba(0, 0, 0, .55);
-}
-.create-page--balatro .joker-pick--gold .joker-pick-name { background: rgba(43, 33, 0, .34); }
-.create-page--balatro .joker-pick-icon {
-  width: 64px;
-  height: 64px;
-  margin-top: 9px;
-  border: 3px solid #0b0b10;
-  border-radius: 6px;
-  background: radial-gradient(ellipse at 50% 20%, #14202c, #05080d 78%);
-  color: var(--tone-frame-hi);
-  box-shadow: inset 0 0 20px rgba(0, 0, 0, .85), 3px 3px 0 rgba(0, 0, 0, .45);
-}
-.create-page--balatro .joker-pick.is-active .joker-pick-icon {
-  box-shadow: inset 0 0 20px rgba(0, 0, 0, .85), 3px 3px 0 rgba(0, 0, 0, .45), 0 0 0 3px var(--tone-frame);
-}
-.create-page--balatro .joker-pick strong {
-  color: var(--tone-ink);
-  font-size: 22px;
-  text-shadow: 2px 2px 0 var(--tone-shadow);
-}
-.create-page--balatro .joker-pick small {
-  min-height: 31px;
-  color: var(--tone-ink);
-  opacity: .82;
-}
-.create-page--balatro .joker-pick-effect {
-  width: 100%;
-  padding: 5px 7px;
-  border: 1px solid rgba(0, 0, 0, .55);
-  border-radius: 3px;
-  background: rgba(7, 8, 13, .62);
-  color: #f4f1ea;
-  font-family: var(--font-ui);
-  font-size: 9.5px;
-  line-height: 1.35;
-  text-align: left;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07);
-}
-.create-page--balatro .joker-pick-effect b {
-  display: block;
-  margin-bottom: 1px;
-  font-family: var(--font-pixel);
-  font-size: 4px;
-  font-weight: 400;
-  line-height: 1.8;
-  color: var(--tone-frame-hi);
-}
-.create-page--balatro .joker-pick-stats {
-  margin-top: 7px;
-  padding: 4px 10px;
-  border: 2px solid #0b0b10;
-  background: var(--tone-frame);
-  color: #231a00;
-  box-shadow: 2px 2px 0 rgba(0, 0, 0, .38), inset 0 1px 0 rgba(255, 255, 255, .55);
-}
-.create-page--balatro .joker-pick-check {
-  border: 2px solid #0b0b10;
-  background: #0b0b10;
-  color: var(--tone-frame-hi);
-}
 
 /* --- Mesa de forja: formulario + carta en mano ------------------------- */
 .forge-grid {
@@ -5413,31 +5350,6 @@ h1, h2, h3 {
 /* --- Responsive del rediseño ------------------------------------------- */
 @media (max-width: 900px) {
   .market-grid .joker-trading-card { width: 100%; max-width: 460px; margin-inline: auto; }
-  .create-page--balatro .joker-pick {
-    min-height: 0;
-    padding: 14px 12px;
-    display: grid;
-    grid-template-columns: 54px minmax(0, 1fr) auto;
-    grid-template-areas:
-      "icon name stats"
-      "icon title stats"
-      "icon desc stats"
-      "icon effect stats";
-    align-items: center;
-    gap: 2px 11px;
-    text-align: left;
-  }
-  .create-page--balatro .joker-pick > * { grid-area: auto; }
-  .create-page--balatro .joker-pick-icon { grid-area: icon; width: 52px; height: 52px; margin: 0; }
-  .create-page--balatro .joker-pick-name { grid-area: name; justify-self: start; }
-  .create-page--balatro .joker-pick strong { grid-area: title; font-size: 18px; }
-  .create-page--balatro .joker-pick small { grid-area: desc; min-height: 0; }
-  .create-page--balatro .joker-pick-effect { grid-area: effect; margin-top: 2px; padding: 4px 6px; font-size: 9px; }
-  .create-page--balatro .joker-pick-stats { grid-area: stats; margin: 0; flex-direction: column; gap: 0; min-width: 54px; padding: 3px 5px; }
-  .create-page--balatro .pick-corner { display: none; }
-  .create-page--balatro .joker-pick-badge { top: 5px; right: 5px; left: auto; }
-  .create-page--balatro .joker-pick-check { top: auto; right: 5px; bottom: 5px; }
-  .create-page--balatro .joker-pick.is-active { transform: translateY(-2px); }
   .forge-grid { grid-template-columns: 1fr; gap: 16px; }
   .forge-preview { order: -1; }
   .forge-card { max-width: 230px; }
@@ -5451,8 +5363,6 @@ h1, h2, h3 {
   .market-card.joker-trading-card .jc-meter-num { font-size: 11px; }
   .market-card.joker-trading-card .card-seal { width: 50px; height: 50px; top: -11px; right: -8px; }
   .market-card.joker-trading-card .card-seal strong { font-size: 9px; }
-  .create-page--balatro .joker-pick-effect { display: none; }
-  .create-page--balatro .joker-pick { grid-template-areas: "icon name stats" "icon title stats" "icon desc stats"; }
 }
 @media (max-width: 380px) {
   .market-card.joker-trading-card { padding: 6px; }
