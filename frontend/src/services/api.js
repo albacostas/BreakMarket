@@ -522,7 +522,7 @@ export const betService = {
       const state = ticket.state
       const resolved = state === 'REDEEMED' || state === 'LOST'
       const won = ticket.state === 'REDEEMED'
-      const payout = won ? Number((ticket.quantity * ticket.rate).toFixed(2)) : 0
+      const payout = Number((ticket.quantity * ticket.rate).toFixed(2))
       return {
         id: ticket.uuid,
         marketId: ticket.betUuid,
@@ -531,7 +531,7 @@ export const betService = {
         option: optionLabels.get(ticket.betUuid)?.get(ticket.optionUuid) || ticket.optionUuid,
         amount: ticket.quantity,
         odds: ticket.rate,
-        potential: resolved ? payout : null,
+        potential: payout,
         status: resolved ? 'RESOLVED' : state === 'PENDING' ? 'ACTIVE' : 'UNKNOWN',
         state,
         marketState: bet?.state,

@@ -47,6 +47,11 @@ public class SecurityConfig {
         return source;
     }
 
+    // NOTE: /api/users/** stays in the main chain (below) on purpose: the
+    // oauth2 resource server must process the request so authenticated
+    // calls keep their Jwt principal. Removing it caused NPE (500) in
+    // UserController when principal was null.
+
     @Bean
     public SecurityFilterChain configure(HttpSecurity http, RateLimitFilter rateLimitFilter) throws Exception {
         return http
@@ -54,14 +59,11 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .cors(Customizer.withDefaults())
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/users/**").permitAll()
                         .anyRequest().permitAll()
                 )
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter()))
                 )
-                // Después de autenticar el JWT y antes de autorizar: el rate limiting
-                // conoce el sub del usuario y también limita las peticiones anónimas.
                 .addFilterAfter(rateLimitFilter, BearerTokenAuthenticationFilter.class)
                 .build();
     }

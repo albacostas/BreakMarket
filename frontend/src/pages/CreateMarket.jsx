@@ -39,6 +39,7 @@ const MARKET_TYPES = [
     effect: 'Al elegir: duplica la tensión en la mesa.',
     Icon: Scale,
     Suit: Heart,
+    suitName: 'CORAZONES',
     rank: 'A',
     statLabel: 'MULT',
     statValue: '×2',
@@ -53,6 +54,7 @@ const MARKET_TYPES = [
     effect: 'Al elegir: +50 fichas por cada sospechoso.',
     Icon: Users,
     Suit: Spade,
+    suitName: 'PICAS',
     rank: 'K',
     statLabel: 'CHIPS',
     statValue: '+50',
@@ -67,6 +69,7 @@ const MARKET_TYPES = [
     effect: 'Al elegir: el tiempo juega a tu favor.',
     Icon: CalendarDays,
     Suit: Diamond,
+    suitName: 'DIAMANTES',
     rank: 'Q',
     statLabel: 'ORO',
     statValue: '×1.5',
@@ -74,6 +77,8 @@ const MARKET_TYPES = [
 ]
 
 const OPTION_SUITS = [Spade, Heart, Diamond, Club]
+const OPTION_RANKS = ['10', 'J', 'Q', 'K', 'A']
+const OPTION_ENHANCEMENTS = ['BONUS', 'MULT', 'WILD', 'GLASS', 'GOLD']
 
 const initials = (name = '') => name
   .trim()
@@ -108,6 +113,7 @@ export default function CreateMarket() {
 
   const selectedType = MARKET_TYPES.find((item) => item.value === type) || MARKET_TYPES[0]
   const SelectedTypeIcon = selectedType.Icon
+  const SelectedTypeSuit = selectedType.Suit
   const forgedNames = (coupleMode === 'existing' && selectedCouple
     ? selectedCouple.members.map((member) => member.fullName)
     : [form.person_a, form.person_b]
@@ -150,11 +156,17 @@ export default function CreateMarket() {
     setStep(step + 1)
   }
 
-  const setQuickClose = (hours) => {
-    const date = new Date(Date.now() + hours * 60 * 60 * 1000)
+  const setQuickClose = (days) => {
+    const date = new Date(Date.now() + days * 24 * 60 * 60 * 1000)
     const pad = (value) => String(value).padStart(2, '0')
-    const value = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+    const value = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
     setForm((current) => ({ ...current, closes_at: value }))
+  }
+
+  const todayStr = () => {
+    const now = new Date()
+    const pad = (value) => String(value).padStart(2, '0')
+    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
   }
 
   const submit = async () => {
@@ -163,8 +175,8 @@ export default function CreateMarket() {
     try {
       if (!user?.id) throw new Error('Debes iniciar sesión antes de crear un mercado.')
       if (!form.title.trim()) throw new Error('Escribe la pregunta del mercado.')
-      if (!form.closes_at) throw new Error('Indica la fecha y hora de cierre del mercado.')
-      if (new Date(form.closes_at).getTime() <= Date.now()) throw new Error('La fecha de cierre debe ser futura.')
+      if (!form.closes_at) throw new Error('Indica la fecha de cierre del mercado.')
+      if (form.closes_at < todayStr()) throw new Error('La fecha de cierre no puede ser pasada. Todas las mesas cierran a las 23:59 (hora de Madrid).')
       if (type !== 'YES_NO') {
         const validOptions = options.map((o) => o.trim()).filter(Boolean)
         if (validOptions.length < 2) throw new Error('Debes añadir al menos dos opciones para el mercado.')
@@ -201,8 +213,8 @@ export default function CreateMarket() {
       <section className="create-hud" aria-label="Progreso de la partida">
         <div className="create-hud-top">
           <span className="hud-ante">ANTE <b>1</b></span>
-          <span className="hud-round"><Spade size={10} aria-hidden="true" /> MANO {step}/3</span>
-          <span className="hud-credits"><Coins size={12} aria-hidden="true" /> KARMA <b>∞</b></span>
+          <span className="hud-round"><Spade size={10} aria-hidden="true" /> CALLE {step}/3</span>
+          <span className="hud-credits"><Coins size={12} aria-hidden="true" /> FICHAS <b>∞</b></span>
         </div>
         <div className="blind-track" role="list">
           {STEPS.map(({ id, name, hint, Icon }) => {
@@ -245,7 +257,7 @@ export default function CreateMarket() {
               <p>Cada Joker cambia las reglas de la partida. Escoge el formato de la exclusiva: su color, su ilustración y su efecto viajarán con la carta.</p>
             </div>
             <div className="joker-pick-grid" role="radiogroup" aria-label="Tipo de mercado">
-              {MARKET_TYPES.map(({ value, tone, badge, name, title, desc, effect, Icon, Suit, rank, statLabel, statValue }) => {
+              {MARKET_TYPES.map(({ value, tone, badge, name, title, desc, effect, Icon, Suit, suitName, rank, statLabel, statValue }) => {
                 const active = type === value
                 return (
                   <button
@@ -260,15 +272,25 @@ export default function CreateMarket() {
                       else if (value === 'PERSON') setOptions(['Con su ex', 'Compañero/a'])
                     }}
                   >
-                    <span className="joker-pick-badge">{badge}</span>
-                    <span className="pick-corner pick-corner--tl"><b>{rank}</b><Suit size={13} aria-hidden="true" /></span>
-                    <span className="pick-corner pick-corner--br"><b>{rank}</b><Suit size={13} aria-hidden="true" /></span>
-                    <span className="joker-pick-name">{name}</span>
-                    <span className="joker-pick-icon"><Icon size={34} strokeWidth={2.1} aria-hidden="true" /></span>
-                    <strong>{title}</strong>
-                    <small>{desc}</small>
-                    <span className="joker-pick-effect"><b>EFECTO</b>{effect}</span>
-                    <span className="joker-pick-stats"><span>{statLabel}</span><b>{statValue}</b></span>
+                    <span className="pc-card">
+                      <span className="joker-pick-badge">{badge}</span>
+                      <span className="pc-index pc-index--tl" aria-hidden="true"><b>{rank}</b><Suit size={15} /></span>
+                      <span className="pc-index pc-index--br" aria-hidden="true"><b>{rank}</b><Suit size={15} /></span>
+                      <span className="pc-suit-field" aria-hidden="true">
+                        <Suit className="pc-watermark" size={132} strokeWidth={1} />
+                        <span className="pc-medallion"><Icon size={42} strokeWidth={1.9} /></span>
+                      </span>
+                      <span className="joker-pick-name">{name}</span>
+                      <span className="pc-tagline">{rank} DE {suitName}</span>
+                    </span>
+                    <span className="joker-pick-info">
+                      <span className="joker-pick-info-head">
+                        <strong>{title}</strong>
+                        <span className="joker-pick-stats"><span>{statLabel}</span><b>{statValue}</b></span>
+                      </span>
+                      <small>{desc}</small>
+                      <span className="joker-pick-effect"><b>EFECTO</b>{effect}</span>
+                    </span>
                     <span className="joker-pick-check"><Check size={11} aria-hidden="true" /> EN MANO</span>
                   </button>
                 )
@@ -356,11 +378,16 @@ export default function CreateMarket() {
                     </header>
                     <p className="options-hint">Cada modificador se reparte como una carta jugable. Añade los sospechosos del salseo.</p>
                     {options.map((option, index) => {
-                      const SuitIcon = OPTION_SUITS[index % OPTION_SUITS.length]
+                      const suitIndex = index % OPTION_SUITS.length
+                      const SuitIcon = OPTION_SUITS[suitIndex]
+                      const redSuit = suitIndex === 1 || suitIndex === 2
                       return (
-                        <div className="option-card" key={index}>
-                          <span className="option-rank">{String(index + 1).padStart(2, '0')}</span>
-                          <SuitIcon size={15} className="option-suit" aria-hidden="true" />
+                        <div className={`option-card ${redSuit ? 'is-red' : 'is-black'}`} key={index}>
+                          <span className="option-rank">
+                            <b>{OPTION_RANKS[index % OPTION_RANKS.length]}</b>
+                            <SuitIcon size={12} aria-hidden="true" />
+                          </span>
+                          <span className="option-enhancement">{OPTION_ENHANCEMENTS[index % OPTION_ENHANCEMENTS.length]}</span>
                           <input value={option} onChange={(e) => setOptions(options.map((o, j) => (j === index ? e.target.value : o)))} aria-label={`Modificador ${index + 1}`} placeholder="Escribe un modificador..." />
                           <button type="button" aria-label={`Eliminar modificador ${index + 1}`} disabled={options.length <= 2} onClick={() => setOptions(options.filter((_, j) => j !== index))}><Trash2 size={16} /></button>
                         </div>
@@ -371,14 +398,15 @@ export default function CreateMarket() {
                   </div>
                 )}
                 <label className="arcade-field arcade-field--date">
-                  <span className="field-label"><CalendarDays size={13} aria-hidden="true" /> Fecha y hora de cierre <i>OBLIGATORIO</i></span>
-                  <input type="datetime-local" value={form.closes_at} onChange={set('closes_at')} />
+                  <span className="field-label"><CalendarDays size={13} aria-hidden="true" /> Fecha de cierre <i>OBLIGATORIO</i></span>
+                  <input type="date" value={form.closes_at} onChange={set('closes_at')} />
+                  <small className="field-hint">Todas las mesas cierran a las 23:59 (hora de Madrid) del día elegido.</small>
                 </label>
                 <div className="close-presets">
                   <span>CIERRE RÁPIDO</span>
-                  <button type="button" onClick={() => setQuickClose(1)}>+1 hora</button>
-                  <button type="button" onClick={() => setQuickClose(24)}>+1 día</button>
-                  <button type="button" onClick={() => setQuickClose(168)}>+1 semana</button>
+                  <button type="button" onClick={() => setQuickClose(1)}>Mañana</button>
+                  <button type="button" onClick={() => setQuickClose(7)}>+7 días</button>
+                  <button type="button" onClick={() => setQuickClose(30)}>+30 días</button>
                 </div>
               </div>
 
@@ -386,9 +414,10 @@ export default function CreateMarket() {
                 <span className="forge-preview-kicker">EN MANO · VISTA PREVIA</span>
                 <div className={`forge-card forge-card--${selectedType.tone}`}>
                   <span className="forge-frame" aria-hidden="true" />
+                  <SelectedTypeSuit className="forge-watermark" size={158} strokeWidth={1} aria-hidden="true" />
                   <header className="forge-head">
+                    <span className="forge-head-index"><b>{selectedType.rank}</b><SelectedTypeSuit size={12} aria-hidden="true" /></span>
                     <span>{selectedType.title}</span>
-                    <i>{selectedType.rank}</i>
                   </header>
                   <span className="forge-art" aria-hidden="true"><SelectedTypeIcon size={46} strokeWidth={1.5} /></span>
                   <div className="forge-duo">
@@ -415,7 +444,7 @@ export default function CreateMarket() {
                     <span>CIERRA <b>{forgedClose}</b></span>
                   </footer>
                 </div>
-                <p className="forge-note"><Sparkles size={13} aria-hidden="true" /> El Joker sale a la mesa en cuanto pulses Activar.</p>
+                <p className="forge-note"><Sparkles size={13} aria-hidden="true" /> La carta entra en la mesa en cuanto pulses ALL-IN.</p>
               </aside>
             </div>
           </>}
@@ -430,11 +459,14 @@ export default function CreateMarket() {
             )}
             <button type="button" className={`next-button ${step === 3 ? 'publish-button' : ''}`} disabled={submitting} onClick={() => (step < 3 ? goNext() : submit())}>
               {submitting ? (
-                <><Sparkles size={16} /> Forjando Joker...</>
+                <><Sparkles size={16} /> Forjando carta...</>
               ) : step < 3 ? (
                 <>Siguiente ciega <ArrowRight size={18} /></>
               ) : (
-                <><Zap size={18} /> Activar Joker</>
+                <>
+                  <span className="publish-stack"><b>ALL-IN</b><small>Publicar en la mesa</small></span>
+                  <Zap size={22} />
+                </>
               )}
             </button>
           </div>
