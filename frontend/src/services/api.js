@@ -156,12 +156,15 @@ const normalizeMarket = (bet, couple, options = []) => {
   const personB = members[1] || { fullName: 'Persona B' }
   const pools = options.map(option => Number(option.totalPool || 0))
   const totalPool = pools.reduce((sum, pool) => sum + pool, 0)
-  const probabilities = options.map((option, index) => {
-    if (totalPool > 0) return Math.round((pools[index] / totalPool) * 100)
+  const rawProbabilities = options.map((option, index) => {
+    if (totalPool > 0) return (pools[index] / totalPool) * 100
     const implied = 1 / Number(option.currentRate || 1)
     const impliedTotal = options.reduce((sum, item) => sum + (1 / Number(item.currentRate || 1)), 0)
-    return Math.round((implied / impliedTotal) * 100)
+    return (implied / impliedTotal) * 100
   })
+  const probabilities = rawProbabilities.map((value) => Math.round(value))
+  const roundingError = 100 - probabilities.reduce((sum, value) => sum + value, 0)
+  if (probabilities.length > 0) probabilities[probabilities.length - 1] = Math.max(0, probabilities[probabilities.length - 1] + roundingError)
   const normalizedOptions = options.map((option, index) => ({
     id: option.uuid,
     label: option.description,
@@ -535,7 +538,7 @@ const normalizeUser = (user) => ({
 
 export const userService = {
   list: async () => {
-    return (await getCollection('/users')).map(normalizeUser)
+    return (await getCollection('/users', { requiresAuth: false })).map(normalizeUser)
   },
   me: async () => {
     return authService.me()

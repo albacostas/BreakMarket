@@ -70,6 +70,10 @@ export default function CreateMarket() {
       if (!form.title.trim()) throw new Error('Escribe la pregunta del mercado.')
       if (!form.closes_at) throw new Error('Indica la fecha y hora de cierre del mercado.')
       if (new Date(form.closes_at).getTime() <= Date.now()) throw new Error('La fecha de cierre debe ser futura.')
+      if (type !== 'YES_NO') {
+        const validOptions = options.map((o) => o.trim()).filter(Boolean)
+        if (validOptions.length < 2) throw new Error('Debes añadir al menos dos opciones para el mercado.')
+      }
       let couple = selectedCouple
       if (coupleMode === 'new') {
         const names = [form.person_a.trim(), form.person_b.trim()]
@@ -85,7 +89,7 @@ export default function CreateMarket() {
       await marketService.create({
         title: form.title,
         type,
-        options: type === 'DATE' ? options : type === 'YES_NO' ? ['Sí', 'No'] : options,
+        options: type === 'DATE' ? options.map((o) => o.trim()).filter(Boolean) : type === 'YES_NO' ? ['Sí', 'No'] : options.map((o) => o.trim()).filter(Boolean),
         closes_at: form.closes_at,
         coupleUuid: couple.uuid,
       })
@@ -147,7 +151,7 @@ export default function CreateMarket() {
         {step === 3 && <>
           <div className="create-title"><h1>Últimos detalles</h1><p>Configura las opciones y la hora de cierre de la mesa.</p></div>
           <div className="create-form">
-            {type !== 'YES_NO' && <div className="dynamic-options"><label>Opciones</label>{options.map((option, i) => <div key={i}><input value={option} onChange={(e) => setOptions(options.map((o, j) => (j === i ? e.target.value : o)))} /><button type="button" aria-label={`Eliminar opción ${i + 1}`} onClick={() => setOptions(options.filter((_, j) => j !== i))}><Trash2 size={16} /></button></div>)}<button type="button" className="add-option" onClick={() => setOptions([...options, 'Nueva opción'])}><Plus size={16} /> Añadir opción</button></div>}
+            {type !== 'YES_NO' && <div className="dynamic-options"><label>Opciones</label>{options.map((option, i) => <div key={i}><input value={option} onChange={(e) => setOptions(options.map((o, j) => (j === i ? e.target.value : o)))} /><button type="button" aria-label={`Eliminar opción ${i + 1}`} disabled={options.length <= 2} onClick={() => setOptions(options.filter((_, j) => j !== i))}><Trash2 size={16} /></button></div>)}<button type="button" className="add-option" onClick={() => setOptions([...options, 'Nueva opción'])}><Plus size={16} /> Añadir opción</button>{options.length < 2 && <p className="couple-state" style={{color:'#FF9A9A'}}>Se necesitan al menos 2 opciones.</p>}</div>}
             <label>Fecha y hora de cierre<input type="datetime-local" value={form.closes_at} onChange={set('closes_at')} /></label>
           </div>
         </>}

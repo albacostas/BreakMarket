@@ -5,6 +5,7 @@ import { Auth0Provider } from '@auth0/auth0-react'
 import App from './App.jsx'
 import { AuthProvider } from './context/AuthContext.jsx'
 import { BetSlipProvider } from './context/BetSlipContext.jsx'
+import { NotificationProvider } from './context/NotificationContext.jsx'
 import './styles.css'
 
 const auth0Domain = import.meta.env.VITE_AUTH0_DOMAIN
@@ -29,9 +30,11 @@ function Root() {
     >
       <BrowserRouter>
         <AuthProvider>
-          <BetSlipProvider>
-            <App />
-          </BetSlipProvider>
+          <NotificationProvider>
+            <BetSlipProvider>
+              <App />
+            </BetSlipProvider>
+          </NotificationProvider>
         </AuthProvider>
       </BrowserRouter>
     </Auth0Provider>

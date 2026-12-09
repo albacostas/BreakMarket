@@ -175,6 +175,7 @@ export default function MarketDetail() {
       } else {
         setEvidenceNotice('Prueba enviada correctamente. Queda pendiente de revisión.')
       }
+      window.dispatchEvent(new CustomEvent('bm-notification', { detail: { type: 'evidence', title: 'Prueba enviada', message: `Has enviado una prueba en ${market?.title || 'este mercado'}. Queda pendiente de revisión.` } }))
     } catch (submitError) {
       setEvidenceError(submitError.response?.data?.detail || submitError.message || 'No se pudo enviar la prueba. Inténtalo de nuevo.')
     } finally {
@@ -215,6 +216,7 @@ export default function MarketDetail() {
         targetRate,
       })
       setOrderNotice('Pedido programado. Se ejecutará cuando la cuota cumpla la condición.')
+      window.dispatchEvent(new CustomEvent('bm-notification', { detail: { type: 'order', title: 'Pedido programado', message: `Has programado un pedido de ${quantity} posiciones en ${market?.title || 'este mercado'}.` } }))
       setOrderTarget('')
       loadOrders()
     } catch {

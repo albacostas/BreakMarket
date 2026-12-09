@@ -19,18 +19,42 @@ export default function MarketCard({ market, featured = false }) {
       <Link to={`/market/${market.id}`} className="market-question">
         <h3>{market.title}</h3>
       </Link>
-      <div className="probability-row"><strong>{market.probability}% SÍ</strong><span>{market.closing}</span></div>
-      {multiple ? (
-        <button className="multiple-button" onClick={() => openSlip(market, market.options[0])}>Ver {market.options.length} opciones <ArrowUpRight size={16} /></button>
-      ) : (
-        <>
-          <div className="probability-bar" aria-hidden="true"><div style={{ width: `${market.probability}%` }} /><div /></div>
-          <div className="quick-bets">
-            <button className="bet-yes" onClick={() => openSlip(market, market.options[0])}><span>SÍ</span><b>x{market.yesOdds.toFixed(2)}</b></button>
-            <button className="bet-no" onClick={() => openSlip(market, market.options[1])}><span>NO</span><b>x{market.noOdds.toFixed(2)}</b></button>
-          </div>
-        </>
-      )}
+      {(() => {
+        const isBinary = market.market_type !== 'multiple'
+        const yesOpt = isBinary ? (market.options?.find(o => /s[ií]/i.test(o.label)) || market.options?.[0]) : null
+        const noOpt = isBinary ? (market.options?.find(o => /no/i.test(o.label)) || market.options?.[1]) : null
+        const yesProb = yesOpt?.probability ?? market.probability ?? 0
+        const noProb = noOpt?.probability ?? (100 - (market.probability || 0))
+        return (
+          <>
+            <div className="probability-row">
+              <strong>{multiple ? market.options?.map((o) => `${o.label} ${o.probability}%`).join(' · ') : `${yesProb}% SÍ · ${noProb}% NO`}</strong>
+              <span>{market.closing}</span>
+            </div>
+            {multiple ? (
+              <>
+                <div className="probability-bar multiple" aria-hidden="true">
+                  {market.options?.map((option, index) => (
+                    <div key={option.id || index} style={{ width: `${option.probability}%` }} title={`${option.label}: ${option.probability}%`} />
+                  ))}
+                </div>
+                <button className="multiple-button" onClick={() => openSlip(market, market.options[0])}>Ver {market.options.length} opciones <ArrowUpRight size={16} /></button>
+              </>
+            ) : (
+              <>
+                <div className="probability-bar" aria-hidden="true">
+                  <div style={{ width: `${Math.max(0, Math.min(100, yesProb))}%` }} />
+                  <div style={{ width: `${Math.max(0, Math.min(100, noProb))}%` }} />
+                </div>
+                <div className="quick-bets">
+                  <button className="bet-yes" onClick={() => openSlip(market, yesOpt || market.options?.[0])}><span>{yesOpt?.label || 'SÍ'}</span><b>x{(yesOpt?.odds ?? market.yesOdds ?? 0).toFixed(2)}</b></button>
+                  <button className="bet-no" onClick={() => openSlip(market, noOpt || market.options?.[1])}><span>{noOpt?.label || 'NO'}</span><b>x{(noOpt?.odds ?? market.noOdds ?? 0).toFixed(2)}</b></button>
+                </div>
+              </>
+            )}
+          </>
+        )
+      })()}
     </article>
   )
 }

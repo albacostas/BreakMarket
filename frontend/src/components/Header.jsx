@@ -1,13 +1,38 @@
-import { Search, Bell, LogIn, LogOut, Spade, UserRound } from 'lucide-react'
+import { Search, Bell, LogIn, LogOut, Spade, UserRound, CheckCheck, Trash2 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext.jsx'
+import { useNotifications } from '../context/NotificationContext.jsx'
 import { Link } from 'react-router-dom'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+
+const timeAgo = (iso) => {
+  if (!iso) return ''
+  const diff = Date.now() - new Date(iso).getTime()
+  const min = Math.floor(diff / 60000)
+  if (min < 1) return 'ahora'
+  if (min < 60) return `hace ${min} min`
+  const h = Math.floor(min / 60)
+  if (h < 24) return `hace ${h} h`
+  const d = Math.floor(h / 24)
+  return `hace ${d} d`
+}
 
 export default function Header({ search, onSearch }) {
   const { user, isAuthenticated, logout } = useAuth()
+  const { items, unreadCount, markAllRead, markRead, clearAll } = useNotifications()
   const [localSearch, setLocalSearch] = useState(search || '')
   const [logoutError, setLogoutError] = useState('')
+  const [openNotif, setOpenNotif] = useState(false)
+  const notifRef = useRef(null)
   useEffect(() => setLocalSearch(search || ''), [search])
+
+  useEffect(() => {
+    if (!openNotif) return
+    const onDoc = (e) => { if (!notifRef.current?.contains(e.target)) setOpenNotif(false) }
+    const onKey = (e) => { if (e.key === 'Escape') setOpenNotif(false) }
+    document.addEventListener('mousedown', onDoc)
+    document.addEventListener('keydown', onKey)
+    return () => { document.removeEventListener('mousedown', onDoc); document.removeEventListener('keydown', onKey) }
+  }, [openNotif])
 
   const updateSearch = (value) => {
     setLocalSearch(value)
@@ -24,6 +49,14 @@ export default function Header({ search, onSearch }) {
     }
   }
 
+  const toggleNotifications = () => {
+    setOpenNotif((v) => {
+      const next = !v
+      if (next && unreadCount > 0) markAllRead()
+      return next
+    })
+  }
+
   return (
     <header className="app-header">
       <Link to="/" className="brand" aria-label="Ir al inicio de BreakMarket">
@@ -38,7 +71,36 @@ export default function Header({ search, onSearch }) {
         <input value={localSearch} onChange={(e) => updateSearch(e.target.value)} placeholder="Buscar salseo, parejas o rumores..." />
       </label>
       <div className="header-actions">
-        <button className="icon-button" aria-label="Notificaciones"><Bell size={19} /><i /></button>
+        <div className="notif-wrap" ref={notifRef}>
+          <button className={`icon-button notif-button ${unreadCount > 0 ? 'has-unread' : ''}`} aria-label={unreadCount > 0 ? `Notificaciones (${unreadCount} sin leer)` : 'Notificaciones'} aria-expanded={openNotif} aria-haspopup="dialog" onClick={toggleNotifications}>
+            <Bell size={19} />
+            {unreadCount > 0 && <i className="notif-dot" aria-hidden="true" />}
+          </button>
+          {openNotif && (
+            <div className="notif-panel" role="dialog" aria-label="Notificaciones">
+              <div className="notif-panel-head">
+                <strong>Notificaciones</strong>
+                {items.length > 0 && <button type="button" className="notif-clear" onClick={clearAll} aria-label="Borrar notificaciones"><Trash2 size={14} /></button>}
+              </div>
+              {items.length === 0 ? (
+                <p className="notif-empty">No tienes notificaciones.</p>
+              ) : (
+                <ul className="notif-list">
+                  {items.map((n) => (
+                    <li key={n.id} className={`notif-item ${n.read ? '' : 'unread'}`}>
+                      <button type="button" className="notif-item-btn" onClick={() => markRead(n.id)}>
+                        <span className="notif-item-title">{n.title}</span>
+                        {n.message && <span className="notif-item-msg">{n.message}</span>}
+                        <span className="notif-item-time">{timeAgo(n.createdAt)}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {items.length > 0 && <div className="notif-panel-foot"><span className="notif-foot-note"><CheckCheck size={13} /> {unreadCount > 0 ? `${unreadCount} sin leer` : 'Todo leído'}</span></div>}
+            </div>
+          )}
+        </div>
         <Link to="/portfolio" className="balance-badge" aria-label="Ver cartera y saldo">
           <span>Créditos VIP</span>
           <strong>{(user?.balance ?? 0).toLocaleString('es-ES')} <b>💔</b></strong>
