@@ -11,6 +11,13 @@ export const setAccessTokenProvider = (provider) => {
   accessTokenProvider = provider
 }
 
+export const getAccessToken = async () => accessTokenProvider ? accessTokenProvider() : ''
+
+export const getApiUrl = (path) => {
+  const baseURL = (api.defaults.baseURL || '/api').replace(/\/+$/, '')
+  return `${baseURL}/${path.replace(/^\/+/, '')}`
+}
+
 api.interceptors.request.use(async (config) => {
   const requiresAuth = config.requiresAuth !== false
   delete config.requiresAuth
@@ -508,6 +515,8 @@ export const betService = {
       const payout = won ? Number((ticket.quantity * ticket.rate).toFixed(2)) : 0
       return {
         id: ticket.uuid,
+        marketId: ticket.betUuid,
+        optionId: ticket.optionUuid,
         market: bet?.description || 'Mercado',
         option: optionLabels.get(ticket.betUuid)?.get(ticket.optionUuid) || ticket.optionUuid,
         amount: ticket.quantity,

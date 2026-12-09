@@ -2,6 +2,7 @@ import { Route, Routes } from 'react-router-dom'
 import Header from './components/Header.jsx'
 import { DesktopNav, BottomNav } from './components/SideNav.jsx'
 import BetSlip from './components/BetSlip.jsx'
+import BetUpdateStream from './components/BetUpdateStream.jsx'
 import NotificationPoller from './components/NotificationPoller.jsx'
 import Feed from './pages/Feed.jsx'
 import MarketDetail from './pages/MarketDetail.jsx'
@@ -29,6 +30,7 @@ export default function App() {
       </main>
       <BottomNav />
       <BetSlip />
+      <BetUpdateStream />
       <NotificationPoller />
     </div>
   )

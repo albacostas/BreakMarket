@@ -77,26 +77,6 @@ export default function NotificationPoller() {
               })
             }
 
-            // Check odds changes
-            if (prev && prev.options) {
-              for (const opt of market.options) {
-                const prevOpt = prev.options.find((o) => o.id === opt.id)
-                if (prevOpt && prevOpt.odds !== opt.odds) {
-                  const ticket = allTickets.find((t) => {
-                    const bet = bets.find((b) => b.id === marketId)
-                    return bet && t.market === bet.title && t.option === opt.label
-                  })
-                  if (ticket) {
-                    addNotification({
-                      type: 'odds_change',
-                      title: 'Cuota actualizada',
-                      message: `La cuota de "${opt.label}" en "${market.title}" ha cambiado de x${prevOpt.odds.toFixed(2)} a x${opt.odds.toFixed(2)}.`,
-                    })
-                  }
-                }
-              }
-            }
-
             // Check new evidence
             if (prev) {
               try {

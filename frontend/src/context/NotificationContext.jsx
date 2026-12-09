@@ -36,14 +36,6 @@ export function NotificationProvider({ children }) {
   }, [])
 
   useEffect(() => {
-    const onBetPlaced = (event) => {
-      const detail = event.detail || {}
-      addNotification({
-        type: 'bet',
-        title: 'Apuesta registrada',
-        message: detail.message || 'Tu jugada se ha sellado correctamente.',
-      })
-    }
     const onAppNotification = (event) => {
       const detail = event.detail || {}
       if (!detail.title && !detail.message) return
@@ -53,10 +45,8 @@ export function NotificationProvider({ children }) {
         message: detail.message || '',
       })
     }
-    window.addEventListener('bm-bet-placed', onBetPlaced)
     window.addEventListener('bm-notification', onAppNotification)
     return () => {
-      window.removeEventListener('bm-bet-placed', onBetPlaced)
       window.removeEventListener('bm-notification', onAppNotification)
     }
   }, [])
