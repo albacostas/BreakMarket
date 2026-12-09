@@ -51,8 +51,17 @@ export default function Portfolio() {
       <h1>Mi cartera VIP</h1>
       <section className="stats-grid" aria-label="Resumen de cartera">
         <article className="balance-card glass"><div><span>Balance disponible</span><button type="button" aria-label="Cartera"><WalletCards size={17} /></button></div><strong>{(user?.balance || 0).toLocaleString('es-ES')} <b>💔</b></strong></article>
-        <article className="glass"><span>Total invertido</span><strong>1.130 <b>💔</b></strong><small><TrendingUp size={14} /> Esta semana</small></article>
-        <article className="glass"><span>Beneficio neto</span><strong className="positive">+320 <b>💔</b></strong><small>ROI +28.3%</small></article>
+        {user?.id ? (
+          <>
+            <article className="glass"><span>Total invertido</span><strong>1.130 <b>💔</b></strong><small><TrendingUp size={14} /> Esta semana</small></article>
+            <article className="glass"><span>Beneficio neto</span><strong className="positive">+320 <b>💔</b></strong><small>ROI +28.3%</small></article>
+          </>
+        ) : (
+          <>
+            <article className="glass"><span>Total invertido</span><strong>0 <b>💔</b></strong><small>Inicia sesión para ver tus estadísticas</small></article>
+            <article className="glass"><span>Beneficio neto</span><strong>0 <b>💔</b></strong><small>Inicia sesión para ver tus estadísticas</small></article>
+          </>
+        )}
       </section>
       <section className="portfolio-list glass">
         <div className="tabs" role="tablist" aria-label="Estado de apuestas">

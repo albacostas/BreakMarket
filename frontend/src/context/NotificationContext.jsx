@@ -15,11 +15,25 @@ const load = () => {
 }
 
 export function NotificationProvider({ children }) {
-  const [items, setItems] = useState(load)
+  const [items, setItems] = useState(() => {
+    // Only load notifications if user is authenticated (checked via localStorage flag)
+    const authFlag = localStorage.getItem('bm_auth_flag')
+    if (!authFlag) return []
+    return load()
+  })
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(items.slice(0, MAX_ITEMS)))
   }, [items])
+
+  useEffect(() => {
+    const onLogout = () => {
+      setItems([])
+      localStorage.removeItem(STORAGE_KEY)
+    }
+    window.addEventListener('bm-logout', onLogout)
+    return () => window.removeEventListener('bm-logout', onLogout)
+  }, [])
 
   useEffect(() => {
     const onBetPlaced = (event) => {

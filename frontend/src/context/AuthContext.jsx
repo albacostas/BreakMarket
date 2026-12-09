@@ -48,7 +48,10 @@ export function AuthProvider({ children }) {
     setProfileLoading(true)
     authService.me()
       .then((currentUser) => {
-        if (active) setUser(currentUser)
+        if (active) {
+          setUser(currentUser)
+          localStorage.setItem('bm_auth_flag', '1')
+        }
       })
       .catch(() => {
         if (active) setError('No pudimos cargar tu perfil. Inténtalo de nuevo más tarde.')
@@ -64,6 +67,10 @@ export function AuthProvider({ children }) {
   const register = () => loginWithRedirect({ authorizationParams: { screen_hint: 'signup' } })
   const logout = () => {
     setUser(null)
+    localStorage.removeItem('bm_auth_flag')
+    localStorage.removeItem('bm_notifications')
+    localStorage.removeItem('bm_poll_state')
+    window.dispatchEvent(new CustomEvent('bm-logout'))
     return auth0Logout({ logoutParams: { returnTo: window.location.origin } })
   }
   const updateBalance = (nextBalance) => setUser((current) => current ? ({ ...current, balance: nextBalance }) : current)
