@@ -1,10 +1,7 @@
 package com.albadiego.breakmarket.service;
 
 import com.albadiego.breakmarket.dto.BetOrderDto;
-import com.albadiego.breakmarket.dto.BetTicketDto;
 import com.albadiego.breakmarket.dto.CreateBetOrderDto;
-import com.albadiego.breakmarket.dto.CreateBetTicketDto;
-import com.albadiego.breakmarket.events.BetRateUpdatedEvent;
 import com.albadiego.breakmarket.exceptions.*;
 import com.albadiego.breakmarket.model.*;
 import com.albadiego.breakmarket.repository.*;
@@ -13,7 +10,6 @@ import com.albadiego.breakmarket.utils.enums.BetOrderType;
 import com.albadiego.breakmarket.utils.enums.BetState;
 import com.albadiego.breakmarket.utils.enums.TicketState;
 import com.albadiego.breakmarket.utils.specifications.BetOrderSpecification;
-import com.albadiego.breakmarket.utils.specifications.TicketSpecification;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -22,6 +18,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.prepost.PostAuthorize;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -167,7 +164,7 @@ public class BetOrderService {
     }
 
     @Transactional
-    public BetTicket buyPosition(Bet bet, BetOption option, User user, BetOrder order) throws NotEnoughCoinsException {
+    public List<BetOption> buyPosition(Bet bet, BetOption option, User user, BetOrder order) throws NotEnoughCoinsException {
         // Bloquear apuesta, opción y usuario para que la ejecución sea atómica
         Bet managedBet = betRepository.findByIdForUpdate(bet.getUuid())
                 .orElseThrow(() -> new BetNotFoundException(bet.getUuid()));
@@ -226,9 +223,10 @@ public class BetOrderService {
         order.setStatus(BetOrderStatus.COMPLETED);
         order.setResolvedDate(Instant.now());
         order.setBetTicket(createdTicket);
+        betOrderRepository.save(order);
 
-        // Devolver el ticket comprado
-        return createdTicket;
+        // Devolver las opciones con las tasas actualizadas
+        return managedBet.getBetOptions();
     }
 
     @Transactional

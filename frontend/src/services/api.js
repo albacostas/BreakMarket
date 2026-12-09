@@ -440,6 +440,16 @@ export const orderService = {
   cancel: async (betId, orderId) => {
     await api.delete(`/bets/${betId}/orders/${orderId}`)
   },
+  notificationDetails: async (order) => {
+    const [{ data: bet }, options] = await Promise.all([
+      api.get(`/bets/${order.betUUID}`),
+      getCollection(`/bets/${order.betUUID}/options`),
+    ])
+    return {
+      market: bet.description || 'Mercado',
+      option: options.find((option) => option.uuid === order.optionUUID)?.description || 'opción',
+    }
+  },
   portfolio: async (userId) => {
     if (!userId) return []
     const [orders, bets] = await Promise.all([

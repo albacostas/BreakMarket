@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useNotifications } from '../context/NotificationContext.jsx'
-import { betService, getAccessToken, getApiUrl } from '../services/api.js'
+import { betService, getAccessToken, getApiUrl, orderService } from '../services/api.js'
 
 const RECONNECT_DELAY = 1500
 
@@ -89,8 +89,8 @@ const readEventStream = async (response, onEvent) => {
   let data = []
 
   const dispatch = async () => {
-    if (eventName === 'bet-update' && data.length) {
-      await onEvent(data.join('\n'))
+    if (eventName && data.length) {
+      await onEvent(eventName, data.join('\n'))
     }
     eventName = ''
     data = []
@@ -125,6 +125,33 @@ const readEventStream = async (response, onEvent) => {
   }
 }
 
+const parseEvent = (rawEvent) => {
+  try {
+    return JSON.parse(rawEvent)
+  } catch (error) {
+    console.warn('Se ignoró una notificación SSE con formato JSON inválido.', error)
+    return null
+  }
+}
+
+const describeOrderUpdate = async (order) => {
+  const details = await orderService.notificationDetails(order)
+  if (order.status === 'FAILED') {
+    return {
+      type: 'order',
+      title: 'Pedido no ejecutado',
+      message: `Tu pedido de ${order.quantity} ${order.quantity === 1 ? 'posición' : 'posiciones'} para «${details.option}» en «${details.market}» no se pudo ejecutar: ${order.errorMessage || 'se produjo un error.'}`,
+    }
+  }
+
+  const direction = order.orderType === 'BUY_HIGHER' ? 'superó' : 'bajó de'
+  return {
+    type: 'order',
+    title: 'Pedido ejecutado',
+    message: `Tu pedido de ${order.quantity} ${order.quantity === 1 ? 'posición' : 'posiciones'} para «${details.option}» en «${details.market}» se ejecutó cuando la cuota ${direction} ${formatOdds(order.targetRate)}.`,
+  }
+}
+
 export default function BetUpdateStream() {
   const { isAuthenticated, user } = useAuth()
   const { addNotification } = useNotifications()
@@ -135,14 +162,14 @@ export default function BetUpdateStream() {
     if (!isAuthenticated || !user?.id) return undefined
 
     const controller = new AbortController()
-    const connect = async () => {
+    const connect = async (path, handler) => {
       let reconnectDelay = RECONNECT_DELAY
       while (!controller.signal.aborted) {
         try {
           const token = await getAccessToken()
           if (!token) throw new Error('No hay un token de acceso disponible para SSE.')
 
-          const response = await fetch(getApiUrl('/bets/notifications'), {
+          const response = await fetch(getApiUrl(path), {
             headers: {
               Accept: 'text/event-stream',
               Authorization: `Bearer ${token}`,
@@ -151,26 +178,7 @@ export default function BetUpdateStream() {
           })
           if (!response.ok) throw new Error(`La conexión SSE respondió HTTP ${response.status}.`)
 
-          await readEventStream(response, async (rawEvent) => {
-            let event
-            try {
-              event = JSON.parse(rawEvent)
-            } catch {
-              return
-            }
-
-            if (!event?.bet?.uuid || !Array.isArray(event.options)) return
-
-            let notification
-            if (event.type === 'NEW_TICKET') {
-              notification = describeNewTicket(event)
-            } else if (event.type === 'RESOLVED') {
-              notification = await describeResolution(event, user.id)
-            } else {
-              return
-            }
-            addNotificationRef.current(notification)
-          })
+          await readEventStream(response, handler)
           reconnectDelay = RECONNECT_DELAY
         } catch (error) {
           if (controller.signal.aborted) break
@@ -184,7 +192,45 @@ export default function BetUpdateStream() {
       }
     }
 
-    void connect()
+    const handleBetEvent = async (eventName, rawEvent) => {
+      if (eventName !== 'bet-update') return
+      const event = parseEvent(rawEvent)
+      if (!event?.bet?.uuid || !Array.isArray(event.options)) return
+
+      let notification
+      if (event.type === 'NEW_TICKET') {
+        notification = describeNewTicket(event)
+      } else if (event.type === 'RESOLVED') {
+        notification = await describeResolution(event, user.id)
+      } else {
+        return
+      }
+      addNotificationRef.current(notification)
+    }
+
+    const handleOrderEvent = async (eventName, rawEvent) => {
+      if (eventName !== 'order-update') return
+      const order = parseEvent(rawEvent)
+      if (!order?.orderUUID || !['COMPLETED', 'FAILED'].includes(order.status)) return
+
+      try {
+        addNotificationRef.current(await describeOrderUpdate(order))
+      } catch (error) {
+        console.warn('No se pudieron cargar los datos del pedido ejecutado.', error)
+        addNotificationRef.current({
+          type: 'order',
+          title: order.status === 'FAILED' ? 'Pedido no ejecutado' : 'Pedido ejecutado',
+          message: order.status === 'FAILED'
+            ? `Tu pedido no se pudo ejecutar: ${order.errorMessage || 'se produjo un error.'}`
+            : `Tu pedido de ${order.quantity} ${order.quantity === 1 ? 'posición' : 'posiciones'} se ha ejecutado.`,
+        })
+      }
+    }
+
+    void Promise.all([
+      connect('/bets/notifications', handleBetEvent),
+      connect('/orders/notifications', handleOrderEvent),
+    ])
     return () => controller.abort()
   }, [isAuthenticated, user?.id])
 

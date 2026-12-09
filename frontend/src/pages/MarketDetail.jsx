@@ -208,15 +208,35 @@ export default function MarketDetail() {
     setOrdersError('')
     setOrderNotice('')
     try {
-      await orderService.create(id, {
+      const createdOrder = await orderService.create(id, {
         userId: user.id,
         optionId: orderOption,
         quantity,
         order: orderType,
         targetRate,
       })
-      setOrderNotice('Pedido programado. Se ejecutará cuando la cuota cumpla la condición.')
-      window.dispatchEvent(new CustomEvent('bm-notification', { detail: { type: 'order', title: 'Pedido programado', message: `Has programado un pedido de ${quantity} posiciones en ${market?.title || 'este mercado'}.` } }))
+      const marketTitle = market?.title || 'este mercado'
+      const selectedOption = market?.options?.find((option) => option.id === orderOption)
+      const optionLabel = selectedOption?.label || 'la opción seleccionada'
+      if (createdOrder.status === 'COMPLETED') {
+        setOrderNotice('Pedido ejecutado inmediatamente.')
+        window.dispatchEvent(new CustomEvent('bm-notification', {
+          detail: {
+            type: 'order',
+            title: 'Pedido ejecutado',
+            message: `Tu pedido de ${quantity} ${quantity === 1 ? 'posición' : 'posiciones'} para «${optionLabel}» en «${marketTitle}» se ejecutó inmediatamente.`,
+          },
+        }))
+      } else {
+        setOrderNotice('Pedido programado. Se ejecutará cuando la cuota cumpla la condición.')
+        window.dispatchEvent(new CustomEvent('bm-notification', {
+          detail: {
+            type: 'order',
+            title: 'Pedido programado',
+            message: `Has programado un pedido de ${quantity} ${quantity === 1 ? 'posición' : 'posiciones'} para «${optionLabel}» en «${marketTitle}».`,
+          },
+        }))
+      }
       setOrderTarget('')
       loadOrders()
     } catch {

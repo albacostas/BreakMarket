@@ -172,19 +172,19 @@ public class BetTicketService {
         // Guardar la apuesta modificada
         Bet savedBet = betRepository.save(bet);
 
-        // Emitir el evento de actualización del precio una vez que ha sido guardado en la BD
-        eventPublisher.publishEvent(new BetRateUpdatedEvent(
-                savedBet.getUuid(),
-                savedBet.getBetOptions(),
-                Instant.now()
-        ));
-
         // Emitir el evento de notificación a los usuarios
         eventPublisher.publishEvent(new BetUpdateEvent(
                 BetDto.from(bet),
                 bet.getBetOptions().stream().map(BetOptionDto::from).toList(),
                 BetUpdateType.NEW_TICKET,
                 bet.getBetTickets().stream().map(it -> it.getUser().getUuid()).toList()
+        ));
+
+        // Emitir el evento de actualización del precio una vez que ha sido guardado en la BD
+        eventPublisher.publishEvent(new BetRateUpdatedEvent(
+                savedBet.getUuid(),
+                savedBet.getBetOptions(),
+                Instant.now()
         ));
 
         // Devolver el ticket creado
