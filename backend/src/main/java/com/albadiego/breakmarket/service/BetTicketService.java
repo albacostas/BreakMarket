@@ -133,6 +133,9 @@ public class BetTicketService {
             throw new NotEnoughCoinsException(user.getCoins(), totalAmount);
         }
 
+        // Capturar la cuota vigente ANTES de actualizar el pool (la que ve el usuario)
+        BigDecimal rateBeforeBet = selectedOption.getCurrentRate();
+
         // Actualizar el número de monedas del usuario
         user.setCoins(user.getCoins().subtract(totalAmount));
         userRepository.save(user);
@@ -156,12 +159,13 @@ public class BetTicketService {
             }
         }
 
-        // Crear el ticket para el usuario con la cuota decimal vigente
+        // Crear el ticket para el usuario con la cuota vigente ANTES del bet
+        // (la que el usuario vio al apostar). Así el ticket es coherente con lo mostrado.
         BetTicket ticket = new BetTicket();
         ticket.setUser(user);
         ticket.setBet(bet);
         ticket.setOption(selectedOption);
-        ticket.setRate(selectedOption.getCurrentRate().floatValue());
+        ticket.setRate(rateBeforeBet.floatValue());
         ticket.setQuantity(quantity);
         ticket.setState(TicketState.PENDING);
         ticket.setCreatedDate(Instant.now());
