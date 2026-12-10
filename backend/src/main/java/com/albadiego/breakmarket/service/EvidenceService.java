@@ -247,7 +247,8 @@ public class EvidenceService {
                     BetDto.from(bet),
                     options.stream().map(BetOptionDto::from).toList(),
                     BetUpdateType.RESOLVED,
-                    bet.getBetTickets().stream().map(it -> it.getUser().getUuid()).toList()
+                    bet.getBetTickets() == null ? List.of()
+                            : bet.getBetTickets().stream().map(it -> it.getUser().getUuid()).toList()
             ));
         }
 

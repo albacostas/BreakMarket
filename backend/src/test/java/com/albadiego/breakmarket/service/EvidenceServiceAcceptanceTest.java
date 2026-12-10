@@ -2,6 +2,7 @@ package com.albadiego.breakmarket.service;
 
 import com.albadiego.breakmarket.dto.EvidenceDto;
 import com.albadiego.breakmarket.model.Bet;
+import com.albadiego.breakmarket.model.Couple;
 import com.albadiego.breakmarket.model.BetOption;
 import com.albadiego.breakmarket.model.BetTicket;
 import com.albadiego.breakmarket.model.Evidence;
@@ -83,6 +84,11 @@ class EvidenceServiceAcceptanceTest {
         bet = new Bet();
         bet.setUuid(BET_UUID);
         bet.setState(BetState.ACTIVE);
+        Couple couple = new Couple();
+        couple.setUuid(UUID.randomUUID());
+        bet.setCouple(couple);
+        bet.setCreator(reviewer);
+        bet.setBetTickets(new java.util.ArrayList<>());
 
         // Pools: ganador 40, perdedor 60 -> bote total 100 -> cuota decimal 100/40 = 2.50
         winner = option(WINNER_UUID, new BigDecimal("40"));
