@@ -1,12 +1,11 @@
 import { NavLink } from 'react-router-dom'
-import { Flame, PlusCircle, WalletCards, Trophy, LogIn, ClipboardCheck } from 'lucide-react'
+import { Flame, PlusCircle, WalletCards, LogIn, ClipboardCheck } from 'lucide-react'
 import { useAuth } from '../context/AuthContext.jsx'
 
 const items = [
   { to: '/', label: 'Portada', icon: Flame },
   { to: '/create', label: 'Publicar', icon: PlusCircle },
   { to: '/portfolio', label: 'Apuestas', icon: WalletCards },
-  { to: '/leaderboard', label: 'Ranking', icon: Trophy },
 ]
 
 export function DesktopNav() {

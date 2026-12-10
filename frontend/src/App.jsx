@@ -9,7 +9,6 @@ import MarketDetail from './pages/MarketDetail.jsx'
 import Auth from './pages/Auth.jsx'
 import CreateMarket from './pages/CreateMarket.jsx'
 import Portfolio from './pages/Portfolio.jsx'
-import Leaderboard from './pages/Leaderboard.jsx'
 import EvidenceReview from './pages/EvidenceReview.jsx'
 
 export default function App() {
@@ -23,7 +22,6 @@ export default function App() {
           <Route path="/market/:id" element={<MarketDetail />} />
           <Route path="/create" element={<CreateMarket />} />
           <Route path="/portfolio" element={<Portfolio />} />
-          <Route path="/leaderboard" element={<Leaderboard />} />
           <Route path="/evidence-review" element={<EvidenceReview />} />
         </Routes>
       </main>

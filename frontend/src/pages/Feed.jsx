@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Flame, ChevronRight } from 'lucide-react'
+import { Flame, ChevronRight, Search, X } from 'lucide-react'
 import MarketCard from '../components/MarketCard.jsx'
 import JokerRack from '../components/JokerRack.jsx'
-import { marketService } from '../services/api.js'
+import { marketService, personService, coupleService } from '../services/api.js'
 
 const filters = [
   ['ALL', 'Todo el salseo'], ['YES_NO', 'Sí o no'], ['PERSON', 'Por persona'], ['DATE', 'Por fecha'],
@@ -15,11 +15,23 @@ export default function Feed() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [reload, setReload] = useState(0)
+  const [whoQuery, setWhoQuery] = useState('')
+  const [whoResults, setWhoResults] = useState({ people: [], couples: [] })
+  const [whoSearching, setWhoSearching] = useState(false)
+  const [whoOpen, setWhoOpen] = useState(false)
+  const [protagonist, setProtagonist] = useState(null)
+
+  const listParams = () => ({
+    type: filter,
+    state: statusFilter,
+    personId: protagonist?.kind === 'person' ? protagonist.uuid : undefined,
+    coupleId: protagonist?.kind === 'couple' ? protagonist.uuid : undefined,
+  })
 
   useEffect(() => {
     setError('')
     setLoading(true)
-    marketService.list({ type: filter, state: statusFilter })
+    marketService.list(listParams())
       .then((data) => setMarkets(data))
       .catch((requestError) => {
         setMarkets([])
@@ -29,16 +41,44 @@ export default function Feed() {
           : requestError.response?.data?.detail || 'No se pudo cargar el feed. Comprueba la conexión con la API.')
       })
       .finally(() => setLoading(false))
-  }, [filter, reload, statusFilter])
+  }, [filter, reload, statusFilter, protagonist])
   useEffect(() => {
-    const refresh = () => marketService.list({ type: filter, state: statusFilter }).then(setMarkets).catch(() => setMarkets([]))
+    const refresh = () => marketService.list(listParams()).then(setMarkets).catch(() => setMarkets([]))
     window.addEventListener('bm-bet-placed', refresh)
     window.addEventListener('bm-market-resolved', refresh)
     return () => {
       window.removeEventListener('bm-bet-placed', refresh)
       window.removeEventListener('bm-market-resolved', refresh)
     }
-  }, [filter, statusFilter])
+  }, [filter, statusFilter, protagonist])
+
+  useEffect(() => {
+    const query = whoQuery.trim()
+    if (query.length < 2) {
+      setWhoResults({ people: [], couples: [] })
+      return
+    }
+    setWhoSearching(true)
+    const timer = setTimeout(() => {
+      Promise.all([
+        personService.search(query).catch(() => []),
+        coupleService.search(query).catch(() => []),
+      ])
+        .then(([people, couples]) => setWhoResults({
+          people: people.slice(0, 5),
+          couples: couples.slice(0, 5),
+        }))
+        .finally(() => setWhoSearching(false))
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [whoQuery])
+
+  const pickProtagonist = (kind, uuid, label) => {
+    setProtagonist({ kind, uuid, label })
+    setWhoQuery('')
+    setWhoResults({ people: [], couples: [] })
+    setWhoOpen(false)
+  }
 
   const trending = markets.filter((market) => market.trending)
   const highlights = statusFilter === 'ACTIVE' ? (trending.length ? trending : markets).slice(0, 3) : []
@@ -67,7 +107,58 @@ export default function Feed() {
         </div>
       </section>
 
-      {!loading && !error && <JokerRack markets={markets} />}
+      {!loading && !error && !protagonist && <JokerRack markets={markets} />}
+
+      <section className="who-search" aria-label="Buscar apuestas por protagonista">
+        <div className="who-box">
+          <Search size={16} aria-hidden="true" />
+          <input
+            value={protagonist ? protagonist.label : whoQuery}
+            onChange={(e) => { setWhoQuery(e.target.value); setWhoOpen(true) }}
+            onFocus={() => setWhoOpen(true)}
+            onBlur={() => setTimeout(() => setWhoOpen(false), 150)}
+            placeholder="Busca una persona o pareja y mira sus apuestas..."
+            aria-label="Buscar persona o pareja"
+            autoComplete="off"
+          />
+          {protagonist ? (
+            <button type="button" className="who-clear" aria-label="Limpiar protagonista" onClick={() => setProtagonist(null)}>
+              <X size={15} />
+            </button>
+          ) : whoSearching ? <span className="who-hint">Buscando...</span> : null}
+          {whoOpen && !protagonist && (whoResults.people.length > 0 || whoResults.couples.length > 0) && (
+            <div className="who-drop" role="listbox">
+              {whoResults.people.length > 0 && (
+                <>
+                  <span className="who-group">Personas</span>
+                  {whoResults.people.map((person) => (
+                    <button key={person.uuid} type="button" role="option" aria-selected="false" onMouseDown={(e) => e.preventDefault()} onClick={() => pickProtagonist('person', person.uuid, person.fullName)}>
+                      {person.fullName}
+                    </button>
+                  ))}
+                </>
+              )}
+              {whoResults.couples.length > 0 && (
+                <>
+                  <span className="who-group">Parejas</span>
+                  {whoResults.couples.map((couple) => (
+                    <button key={couple.uuid} type="button" role="option" aria-selected="false" onMouseDown={(e) => e.preventDefault()} onClick={() => pickProtagonist('couple', couple.uuid, couple.members.join(' & '))}>
+                      {couple.members.join(' & ')}
+                    </button>
+                  ))}
+                </>
+              )}
+            </div>
+          )}
+        </div>
+        {protagonist && !loading && !error && (
+          <p className="who-count" role="status">
+            {markets.length === 0
+              ? `Sin apuestas con ${protagonist.label} por ahora.`
+              : `${markets.length} ${markets.length === 1 ? 'apuesta' : 'apuestas'} con ${protagonist.label}.`}
+          </p>
+        )}
+      </section>
 
       <section className="filters" aria-label="Filtros de mercado">
         <div className="status-filter">
