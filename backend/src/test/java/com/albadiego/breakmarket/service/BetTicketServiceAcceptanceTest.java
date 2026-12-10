@@ -144,7 +144,9 @@ class BetTicketServiceAcceptanceTest {
                 JWT_USER_UUID);
 
         assertThat(ticket.quantity()).isEqualTo(3);
-        assertThat(ticket.rate()).isEqualTo(1.25f);
+        // El ticket bloquea la cuota vigente ANTES de la apuesta (la que vio el usuario),
+        // aunque los pools y las cuotas del mercado se recalculen después.
+        assertThat(ticket.rate()).isEqualTo(2.0f);
         assertThat(user.getCoins()).isEqualByComparingTo(new BigDecimal("97"));
         assertThat(yes.getTotalPool()).isEqualByComparingTo(new BigDecimal("4"));
         assertThat(no.getTotalPool()).isEqualByComparingTo(new BigDecimal("1"));

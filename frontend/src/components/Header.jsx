@@ -1,4 +1,4 @@
-import { Search, Bell, LogIn, LogOut, HeartCrack, UserRound, CheckCheck, Trash2, ChevronRight } from 'lucide-react'
+import { Bell, LogIn, LogOut, HeartCrack, UserRound, CheckCheck, Trash2, ChevronRight } from 'lucide-react'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useNotifications } from '../context/NotificationContext.jsx'
 import { Link } from 'react-router-dom'
@@ -17,14 +17,12 @@ const timeAgo = (iso) => {
   return `hace ${d} d`
 }
 
-export default function Header({ search, onSearch }) {
+export default function Header() {
   const { user, isAuthenticated, logout, refreshUser } = useAuth()
   const { items, unreadCount, markAllRead, markRead, clearAll } = useNotifications()
-  const [localSearch, setLocalSearch] = useState(search || '')
   const [logoutError, setLogoutError] = useState('')
   const [openNotif, setOpenNotif] = useState(false)
   const notifRef = useRef(null)
-  useEffect(() => setLocalSearch(search || ''), [search])
 
   useEffect(() => {
     const refresh = () => refreshUser?.()
@@ -40,12 +38,6 @@ export default function Header({ search, onSearch }) {
     document.addEventListener('keydown', onKey)
     return () => { document.removeEventListener('mousedown', onDoc); document.removeEventListener('keydown', onKey) }
   }, [openNotif])
-
-  const updateSearch = (value) => {
-    setLocalSearch(value)
-    onSearch?.(value)
-    window.dispatchEvent(new CustomEvent('bm-search', { detail: value }))
-  }
 
   const signOut = async () => {
     setLogoutError('')
@@ -88,7 +80,7 @@ export default function Header({ search, onSearch }) {
           <strong>{(user?.balance ?? 0).toLocaleString('es-ES')} <b>💔</b></strong>
         </Link>
 
-        {/* Search removed - not functional */}
+        {/* Sin buscador en el rail: vive en la Portada para no tapar la navegación */}
       </div>
 
       <DesktopNav />

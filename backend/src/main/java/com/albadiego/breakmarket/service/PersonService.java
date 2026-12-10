@@ -31,6 +31,7 @@ public class PersonService {
     private final ObjectMapper mapper;
 
     // Solo usuarios autenticados
+    @PreAuthorize("permitAll()")
     public Page<PersonDto> findAllPeople(String fullName, Pageable page) {
         // Crear el filtro de personas por nombre
         Specification<Person> fullNameFilter = PeopleSpecification.personNameEquals(fullName);

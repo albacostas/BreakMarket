@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -99,6 +99,8 @@ export default function CreateMarket() {
   const [couplesError, setCouplesError] = useState('')
   const [coupleSearch, setCoupleSearch] = useState('')
   const [selectedCouple, setSelectedCouple] = useState(null)
+  const [personHints, setPersonHints] = useState({ a: [], b: [] })
+  const [hintFor, setHintFor] = useState(null)
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const { user } = useAuth()
@@ -132,6 +134,24 @@ export default function CreateMarket() {
       .catch(() => setCouplesError('No se pudieron cargar las parejas existentes. Puedes volver a intentarlo o crear una nueva.'))
       .finally(() => setCouplesLoading(false))
   }, [step, couplesLoaded, couplesLoading, couplesError])
+
+  useEffect(() => {
+    if (coupleMode !== 'new') return
+    const fields = [['a', form.person_a], ['b', form.person_b]]
+    const timer = setTimeout(() => {
+      fields.forEach(([key, value]) => {
+        const query = (value || '').trim()
+        if (query.length < 2) {
+          setPersonHints((current) => (current[key].length ? { ...current, [key]: [] } : current))
+          return
+        }
+        personService.search(query)
+          .then((results) => setPersonHints((current) => ({ ...current, [key]: results.slice(0, 5) })))
+          .catch(() => setPersonHints((current) => ({ ...current, [key]: [] })))
+      })
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [form.person_a, form.person_b, coupleMode])
 
   const goNext = () => {
     setError('')
@@ -344,15 +364,44 @@ export default function CreateMarket() {
                 )}
               </> : (
                 <div className="person-fields">
-                  <label className="arcade-field">
-                    <span className="field-label"><Heart size={13} aria-hidden="true" /> Persona A</span>
-                    <input value={form.person_a} onChange={set('person_a')} placeholder="Nombre" />
-                  </label>
-                  <div aria-hidden="true"><Heart size={17} fill="currentColor" /></div>
-                  <label className="arcade-field">
-                    <span className="field-label"><Heart size={13} aria-hidden="true" /> Persona B</span>
-                    <input value={form.person_b} onChange={set('person_b')} placeholder="Nombre" />
-                  </label>
+                  {[
+                    { key: 'a', field: 'person_a', label: 'Persona A' },
+                    { key: 'b', field: 'person_b', label: 'Persona B' },
+                  ].map(({ key, field, label }, index) => (
+                    <React.Fragment key={key}>
+                      {index === 1 && <div aria-hidden="true"><Heart size={17} fill="currentColor" /></div>}
+                      <label className="arcade-field arcade-field--person">
+                        <span className="field-label"><Heart size={13} aria-hidden="true" /> {label}</span>
+                        <input
+                          value={form[field]}
+                          onChange={set(field)}
+                          onFocus={() => setHintFor(key)}
+                          onBlur={() => setTimeout(() => setHintFor(null), 150)}
+                          placeholder="Nombre"
+                          autoComplete="off"
+                        />
+                        {hintFor === key && personHints[key].length > 0 && (
+                          <span className="who-drop person-drop">
+                            <span className="who-group">Ya existen · elige para no duplicar</span>
+                            {personHints[key].map((person) => (
+                              <button
+                                key={person.uuid}
+                                type="button"
+                                onMouseDown={(e) => e.preventDefault()}
+                                onClick={() => {
+                                  setForm((current) => ({ ...current, [field]: person.fullName }))
+                                  setHintFor(null)
+                                }}
+                              >
+                                {person.fullName}
+                              </button>
+                            ))}
+                          </span>
+                        )}
+                      </label>
+                    </React.Fragment>
+                  ))}
+                  <p className="couple-state person-note">Se busca en la API mientras escribes. Si no existe, se crea al publicar el mercado.</p>
                 </div>
               )}
             </div>

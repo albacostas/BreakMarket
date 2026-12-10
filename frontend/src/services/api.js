@@ -203,6 +203,8 @@ const getBackendMarkets = async (params = {}) => {
       state: params.state || 'ACTIVE',
       description: params.search || undefined,
       type: params.type && params.type !== 'ALL' ? params.type : undefined,
+      personId: params.personId || undefined,
+      coupleId: params.coupleId || undefined,
     },
   })
   return Promise.all(bets.map(async (bet) => {
@@ -558,6 +560,10 @@ export const userService = {
 
 export const personService = {
   create: async (fullName) => (await api.post('/people', { fullName })).data,
+  search: async (fullName) => {
+    const items = await getCollection('/people', { requiresAuth: false, params: { fullName: fullName || undefined } })
+    return items.map((person) => ({ uuid: person.uuid, fullName: person.fullName }))
+  },
   findOrCreate: async (fullName) => {
     const matches = await getCollection('/people', { params: { fullName } })
     const existing = matches.find((person) => person.fullName.trim().toLocaleLowerCase() === fullName.trim().toLocaleLowerCase())
@@ -567,5 +573,12 @@ export const personService = {
 
 export const coupleService = {
   list: async () => getCollection('/couples'),
+  search: async (name) => {
+    const items = await getCollection('/couples', { requiresAuth: false, params: { name: name || undefined } })
+    return items.map((couple) => ({
+      uuid: couple.uuid,
+      members: (couple.members || []).map((member) => member.fullName),
+    }))
+  },
   create: async (members) => (await api.post('/couples', { status: 'RELATIONSHIP', startDate: new Date().toISOString(), members })).data,
 }
