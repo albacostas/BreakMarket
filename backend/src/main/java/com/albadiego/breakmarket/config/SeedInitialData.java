@@ -99,12 +99,15 @@ public class SeedInitialData implements CommandLineRunner {
         Person pablo = person("Pablo Torres");
         Person martin = person("Martín Castro");
         Person izan = person("Izan Monterroso");
+        Person salvia = person("Salvia Sisa");
+        Person isma = person("Isma Rodríguez");
 
         Couple anaLuis = couple(ana, luis, CoupleState.RELATIONSHIP);
         Couple martaDiego = couple(marta, diego, CoupleState.HOOKING_UP);
         Couple saraHugo = couple(sara, hugo, CoupleState.RELATIONSHIP);
         Couple luciaPablo = couple(lucia, pablo, CoupleState.BREAK_UP);
-        Couple martinIzan = couple(martin, izan, CoupleState.RELATIONSHIP);
+        Couple martinIzan = couple(martin, izan, CoupleState.HOOKING_UP);
+        Couple salviaIsma = couple(salvia, isma, CoupleState.RELATIONSHIP);
 
         // 1. YES_NO abierta (Ana & Luis)
         Bet b1 = bet(admin, anaLuis, BetType.YES_NO, "¿Seguirán Ana y Luis juntos al finalizar el año?",
@@ -158,7 +161,7 @@ public class SeedInitialData implements CommandLineRunner {
                 hoursAgo(6), null, EvidenceState.PENDING);
 
         // 5. YES_NO abierta (Martín & Izan, conocidos para la demo)
-        Bet b6 = bet(admin, martinIzan, BetType.YES_NO, "¿Seguirán Martín e Izan juntos al finalizar el año?",
+        Bet b6 = bet(admin, martinIzan, BetType.YES_NO, "¿Se liarán Martín e Izan antes de finalizar el año?",
                 BetState.ACTIVE, Instant.now().minus(3, ChronoUnit.DAYS), Instant.now().plus(25, ChronoUnit.DAYS));
         BetOption b6si = option(b6, "Sí", 110);
         BetOption b6no = option(b6, "No", 60);
@@ -170,7 +173,20 @@ public class SeedInitialData implements CommandLineRunner {
         evidence(b6, b6si, luciaFan, null, "Se les vio comprando juntos el finde. Yo digo que siguen.",
                 hoursAgo(10), null, EvidenceState.PENDING);
 
-        // 6. YES_NO cerrada y liquidada (Lucía & Pablo)
+        // 6. YES_NO abierta (Salvia & Isma, el salseo de Ana)
+        Bet b8 = bet(admin, salviaIsma, BetType.YES_NO, "¿Le pondrá Salvia los cuernos a Isma antes de fin de año?",
+                BetState.ACTIVE, Instant.now().minus(2, ChronoUnit.DAYS), Instant.now().plus(18, ChronoUnit.DAYS));
+        BetOption b8si = option(b8, "Sí", 95);
+        BetOption b8no = option(b8, "No", 65);
+        rateAll(List.of(b8si, b8no));
+        ticket(salseoQueen, b8, b8si, 1.68f, 20, TicketState.PENDING, daysAgo(1), null);
+        ticket(devadmin, b8, b8no, 2.46f, 8, TicketState.PENDING, hoursAgo(7), null);
+        evidence(b8, b8si, salseoQueen, null, "Según Ana García, Salvia tontea con otro en el gimnasio. Ella lo vio.",
+                hoursAgo(5), null, EvidenceState.PENDING);
+        evidence(b8, b8no, luciaFan, null, "Isma no se entera de nada y Salvia presume de novio. Yo digo que no.",
+                hoursAgo(9), null, EvidenceState.PENDING);
+
+        // 7. YES_NO cerrada y liquidada (Lucía & Pablo)
         Bet b4 = bet(admin, luciaPablo, BetType.YES_NO, "¿Rompieron Lucía y Pablo antes del verano?",
                 BetState.CLOSED, Instant.now().minus(40, ChronoUnit.DAYS), Instant.now().minus(10, ChronoUnit.DAYS));
         BetOption b4si = option(b4, "Sí", 200);
@@ -188,7 +204,7 @@ public class SeedInitialData implements CommandLineRunner {
         evidence(b4, b4si, salseoQueen, admin, "Confirmado: ella misma lo anunció en directo. Se acabó.",
                 daysAgo(11), daysAgo(9), EvidenceState.VALIDATED);
 
-        // 7. DATE cerrada y liquidada (Marta & Diego, primera ruptura)
+        // 8. DATE cerrada y liquidada (Marta & Diego, primera ruptura)
         Bet b7 = bet(admin, martaDiego, BetType.DATE, "¿Cuándo cortaron Marta y Diego la primera vez?",
                 BetState.CLOSED, Instant.now().minus(60, ChronoUnit.DAYS), Instant.now().minus(20, ChronoUnit.DAYS));
         BetOption b7ene = option(b7, "En enero", 100);
