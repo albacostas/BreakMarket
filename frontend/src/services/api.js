@@ -124,8 +124,14 @@ const linkHref = (resource, relation, fallback) => {
   return `${path}${url.search}`
 }
 
+// Tamaño de página por defecto para listados: el backend pagina a 10 y sus
+// enlaces `next` salen templados (los ignora el bucle de abajo), así que se
+// pide una página grande para no recortar resultados (feed, cartera...).
+const DEFAULT_PAGE_SIZE = 200
+
 const getCollection = async (url, config) => {
-  let response = await api.get(url, config)
+  const mergedConfig = { ...(config || {}), params: { size: DEFAULT_PAGE_SIZE, ...(config?.params || {}) } }
+  let response = await api.get(url, mergedConfig)
   const items = unwrapCollection(response.data)
   const visited = new Set()
   let next = response.data?._links?.next
