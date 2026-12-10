@@ -17,8 +17,8 @@ public class RateLimitConfig {
 
     @Bean
     public RateLimitFilter rateLimitFilter(
-            @Value("${app.rate-limit.read-per-minute:60}") int readPerMinute,
-            @Value("${app.rate-limit.write-per-minute:20}") int writePerMinute,
+            @Value("${app.rate-limit.read-per-minute:300}") int readPerMinute,
+            @Value("${app.rate-limit.write-per-minute:100}") int writePerMinute,
             ObjectMapper objectMapper) {
         return new RateLimitFilter(readPerMinute, writePerMinute, objectMapper);
     }

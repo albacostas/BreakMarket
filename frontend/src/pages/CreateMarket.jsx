@@ -368,7 +368,7 @@ export default function CreateMarket() {
                     { key: 'a', field: 'person_a', label: 'Persona A' },
                     { key: 'b', field: 'person_b', label: 'Persona B' },
                   ].map(({ key, field, label }, index) => (
-                    <React.Fragment key={key}>
+                    <Fragment key={key}>
                       {index === 1 && <div aria-hidden="true"><Heart size={17} fill="currentColor" /></div>}
                       <label className="arcade-field arcade-field--person">
                         <span className="field-label"><Heart size={13} aria-hidden="true" /> {label}</span>
@@ -399,7 +399,7 @@ export default function CreateMarket() {
                           </span>
                         )}
                       </label>
-                    </React.Fragment>
+                    </Fragment>
                   ))}
                   <p className="couple-state person-note">Se busca en la API mientras escribes. Si no existe, se crea al publicar el mercado.</p>
                 </div>
