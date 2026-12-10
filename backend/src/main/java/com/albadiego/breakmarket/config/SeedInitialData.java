@@ -124,23 +124,7 @@ public class SeedInitialData implements CommandLineRunner {
                 hoursAgo(2), null, EvidenceState.PENDING);
         order(salseoQueen, b1, b1si, new BigDecimal("1.40"), 10, BetOrderType.BUY_LOWER, BetOrderStatus.PENDING, null, null);
 
-        // 2. PERSON abierta (Marta & Diego)
-        Bet b2 = bet(admin, martaDiego, BetType.PERSON, "¿Quién es el tercero en discordia de Marta y Diego?",
-                BetState.ACTIVE, Instant.now().minus(4, ChronoUnit.DAYS), Instant.now().plus(21, ChronoUnit.DAYS));
-        BetOption b2ex = option(b2, "Su ex", 90);
-        BetOption b2mate = option(b2, "Compañero de trabajo", 50);
-        BetOption b2vecino = option(b2, "Vecino del 5º", 20);
-        rateAll(List.of(b2ex, b2mate, b2vecino));
-        ticket(salseoQueen, b2, b2ex, 1.78f, 25, TicketState.PENDING, daysAgo(1), null);
-        ticket(devadmin, b2, b2ex, 1.78f, 30, TicketState.PENDING, hoursAgo(5), null);
-        BetTicket executedTicket = ticket(devadmin, b2, b2vecino, 8.00f, 12, TicketState.PENDING, hoursAgo(2), null);
-        order(devadmin, b2, b2vecino, new BigDecimal("7.50"), 12, BetOrderType.BUY_HIGHER, BetOrderStatus.COMPLETED, daysAgo(1), executedTicket);
-        evidence(b2, b2mate, luciaFan, admin, "Dicen que es el compañero, pero sin fotos no me lo creo.",
-                daysAgo(4), daysAgo(3), EvidenceState.NOT_ACCEPTED);
-        evidence(b2, b2ex, tester, null, "El ex merodeando por su calle tres noches seguidas. Ojo.",
-                daysAgo(2), null, EvidenceState.PENDING);
-
-        // 3. DATE abierta (Sara & Hugo)
+        // 2. DATE abierta (Sara & Hugo)
         Bet b3 = bet(admin, saraHugo, BetType.DATE, "¿Cuándo anunciarán Sara y Hugo su ruptura?",
                 BetState.ACTIVE, Instant.now().minus(2, ChronoUnit.DAYS), Instant.now().plus(14, ChronoUnit.DAYS));
         BetOption b3semana = option(b3, "Esta semana", 40);
@@ -149,18 +133,7 @@ public class SeedInitialData implements CommandLineRunner {
         rateAll(List.of(b3semana, b3mes, b3nunca));
         ticket(corazonRoto, b3, b3nunca, 5.00f, 5, TicketState.PENDING, hoursAgo(3), null);
 
-        // 4. PERSON abierta (Sara & Hugo, segundo salseo)
-        Bet b5 = bet(admin, saraHugo, BetType.PERSON, "¿Quién le escribe a Sara por las noches?",
-                BetState.ACTIVE, Instant.now().minus(1, ChronoUnit.DAYS), Instant.now().plus(10, ChronoUnit.DAYS));
-        BetOption b5ex = option(b5, "Su ex", 60);
-        BetOption b5hugo = option(b5, "Hugo", 45);
-        BetOption b5anon = option(b5, "Un desconocido", 15);
-        rateAll(List.of(b5ex, b5hugo, b5anon));
-        ticket(luciaFan, b5, b5ex, 2.00f, 20, TicketState.PENDING, hoursAgo(8), null);
-        evidence(b5, b5anon, salseoQueen, null, "Número desconocido con prefijo extranjero. Huele a lío.",
-                hoursAgo(6), null, EvidenceState.PENDING);
-
-        // 5. YES_NO abierta (Martín & Izan, conocidos para la demo)
+        // 3. YES_NO abierta (Martín & Izan, conocidos para la demo)
         Bet b6 = bet(admin, martinIzan, BetType.YES_NO, "¿Se liarán Martín e Izan antes de finalizar el año?",
                 BetState.ACTIVE, Instant.now().minus(3, ChronoUnit.DAYS), Instant.now().plus(25, ChronoUnit.DAYS));
         BetOption b6si = option(b6, "Sí", 110);
@@ -173,7 +146,7 @@ public class SeedInitialData implements CommandLineRunner {
         evidence(b6, b6si, luciaFan, null, "Se les vio comprando juntos el finde. Yo digo que siguen.",
                 hoursAgo(10), null, EvidenceState.PENDING);
 
-        // 6. YES_NO abierta (Salvia & Isma, el salseo de Ana)
+        // 4. YES_NO abierta (Salvia & Isma, el salseo de Ana)
         Bet b8 = bet(admin, salviaIsma, BetType.YES_NO, "¿Le pondrá Salvia los cuernos a Isma antes de fin de año?",
                 BetState.ACTIVE, Instant.now().minus(2, ChronoUnit.DAYS), Instant.now().plus(18, ChronoUnit.DAYS));
         BetOption b8si = option(b8, "Sí", 95);
@@ -186,7 +159,7 @@ public class SeedInitialData implements CommandLineRunner {
         evidence(b8, b8no, luciaFan, null, "Isma no se entera de nada y Salvia presume de novio. Yo digo que no.",
                 hoursAgo(9), null, EvidenceState.PENDING);
 
-        // 7. YES_NO cerrada y liquidada (Lucía & Pablo)
+        // 5. YES_NO cerrada y liquidada (Lucía & Pablo)
         Bet b4 = bet(admin, luciaPablo, BetType.YES_NO, "¿Rompieron Lucía y Pablo antes del verano?",
                 BetState.CLOSED, Instant.now().minus(40, ChronoUnit.DAYS), Instant.now().minus(10, ChronoUnit.DAYS));
         BetOption b4si = option(b4, "Sí", 200);
@@ -204,7 +177,7 @@ public class SeedInitialData implements CommandLineRunner {
         evidence(b4, b4si, salseoQueen, admin, "Confirmado: ella misma lo anunció en directo. Se acabó.",
                 daysAgo(11), daysAgo(9), EvidenceState.VALIDATED);
 
-        // 8. DATE cerrada y liquidada (Marta & Diego, primera ruptura)
+        // 6. DATE cerrada y liquidada (Marta & Diego, primera ruptura)
         Bet b7 = bet(admin, martaDiego, BetType.DATE, "¿Cuándo cortaron Marta y Diego la primera vez?",
                 BetState.CLOSED, Instant.now().minus(60, ChronoUnit.DAYS), Instant.now().minus(20, ChronoUnit.DAYS));
         BetOption b7ene = option(b7, "En enero", 100);
